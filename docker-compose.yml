@@ -1,18 +1,27 @@
 services:
+  eureka-server:
+    build:
+      context: ./microservices/eureka-server
+      dockerfile: Dockerfile
+    ports:
+      - "8761:8761"
+    networks:
+      - microservice-network
+
   tickets_bd:
     image: postgres:16
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
-      # Cuando este implementada la api añadir inicializacion de la bd
-      #- ./api/src/main/resources/init.sql:/docker-entrypoint-initdb.d/init.sql
     environment:
-      POSTGRES_DB: tickets_db
+      POSTGRES_DB: tickets_bd
       POSTGRES_USER: tapulira
       POSTGRES_PASSWORD_FILE: /run/secrets/db_tickets_password
     secrets:
       - db_tickets_password
+    networks:
+      - microservice-network
   
   decision_db:
     image: mongo:8.3    
@@ -26,7 +35,9 @@ services:
       - db_decision_password
     volumes:
       - mongodb_data:/data/db
-      
+    networks:
+      - microservice-network
+
   kafka:
     image: apache/kafka:4.2.2
     ports:
@@ -46,6 +57,41 @@ services:
       KAFKA_NUM_PARTITIONS: 3
     volumes:
       - kafka-data:/var/lib/kafka/data
+    networks:
+      - microservice-network
+
+  tickets-service:
+    build:
+      context: ./microservices/tickets-service
+      dockerfile: Dockerfile
+    ports:
+      - "8081:8081"
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://tickets_bd:5432/tickets_db
+      SPRING_DATASOURCE_USERNAME: tapulira
+    depends_on:
+      - eureka-server
+      - tickets_bd
+    secrets:
+      - db_tickets_password
+    networks:
+      - microservice-network
+
+  decisiones-service:
+    build:
+      context: ./microservices/decisiones-service
+      dockerfile: Dockerfile
+    ports:
+      - "8082:8082"
+    environment:
+      SPRING_DATASOURCE_USERNAME: tapulira
+    depends_on:
+      - eureka-server
+      - decision_db
+    secrets:
+      - db_decision_password
+    networks:
+      - microservice-network
 
 # Secrets
 secrets:
@@ -58,3 +104,7 @@ volumes:
   pgdata:
   mongodb_data:
   kafka-data:
+
+networks:
+  microservice-network:
+    driver: bridge
