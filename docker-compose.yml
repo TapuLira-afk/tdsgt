@@ -10,10 +10,12 @@ services:
 
   tickets_bd:
     image: postgres:16
+    restart: unless-stopped
     ports:
       - "5432:5432"
     volumes:
       - pgdata:/var/lib/postgresql/data
+      - ./microservices/tickets-service/src/main/resources/init.sql:/docker-entrypoint-initdb.d/init.sql 
     environment:
       POSTGRES_DB: tickets_bd
       POSTGRES_USER: tapulira
@@ -22,9 +24,16 @@ services:
       - db_tickets_password
     networks:
       - microservice-network
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tapulira -d tickets_bd"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
   
   decision_db:
-    image: mongo:8.3    
+    image: mongo:8.3 
+    restart: unless-stopped   
     ports:
       - "27017:27017"
     environment:
