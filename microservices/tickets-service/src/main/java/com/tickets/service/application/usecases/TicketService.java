@@ -12,4 +12,6 @@ public interface TicketService {
     Ticket actualizarTicket(Ticket ticket);
     
     List<Ticket> obtenerTodosTickets();
+
+    void deleteTicket(Long id);
 }
