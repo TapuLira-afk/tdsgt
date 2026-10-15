@@ -1,12 +1,12 @@
-package com.tickets.infraestructure.controller;
+package com.tickets.service.infraestructure.controller;
 
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
-import com.tickets.infraestructure.adapters.dto.in.TicketResponseDto;
-import com.tickets.infraestructure.adapters.dto.on.TicketRequestDto;
-import com.tickets.infraestructure.adapters.mapper.TicketRestMapper;
 import com.tickets.service.application.usecases.TicketService;
+import com.tickets.service.infraestructure.adapters.dto.in.TicketResponseDto;
+import com.tickets.service.infraestructure.adapters.dto.on.TicketRequestDto;
+import com.tickets.service.infraestructure.adapters.mapper.TicketRestMapper;
 import com.tickets.service.model.Ticket;
 
 import lombok.RequiredArgsConstructor;
@@ -65,7 +65,7 @@ public class TicketController {
 
     @DeleteMapping("/{id}")
     public ResponseEntity<Void> deleteTask(
-            @PathVariable Long id){
+            @PathVariable Long id) {
 
         ticketService.deleteTicket(id);
         return ResponseEntity.noContent().build();

@@ -1,4 +1,4 @@
-package com.tickets.infraestructure.repository;
+package com.tickets.service.infraestructure.repository;
 
 import com.tickets.service.model.Ticket;
 import org.springframework.data.jpa.repository.JpaRepository;
