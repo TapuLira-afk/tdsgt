@@ -9,8 +9,8 @@ import org.springframework.kafka.config.TopicBuilder;
 public class KafkaTopicsConfig {
 
     @Bean
-    public NewTopic decisionesTopic() {
-        return TopicBuilder.name("decisiones.service")
+    public NewTopic ticketsEventsTopic() {
+        return TopicBuilder.name("tickets.events")
                 .partitions(3)
                 .replicas(1)
                 .build();

@@ -8,8 +8,6 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-import com.tickets.service.application.usecases.TicketCodeFactory;
-
 @Entity
 @Table(name = "tickets")
 @Data
@@ -58,15 +56,4 @@ public class Ticket {
     @Version
     @Column(name = "version", nullable = false, columnDefinition = "BIGINT DEFAULT 0")
     private Long version;
-
-    // // Constructor específico para inicializar valores por defecto
-    // public Ticket(String titulo, String descripcion, TicketCodeFactory
-    // codeFactory) {
-    // this.codigo = codeFactory.generarCodigo();
-    // this.titulo = titulo;
-    // this.descripcion = descripcion;
-    // this.estado = "PENDIENTE";
-    // this.fechaCreacion = Instant.now();
-    // this.fechaActualizacion = Instant.now();
-    // }
 }
