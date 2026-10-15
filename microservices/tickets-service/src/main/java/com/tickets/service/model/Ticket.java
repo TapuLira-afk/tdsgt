@@ -17,8 +17,6 @@ import com.tickets.service.application.usecases.TicketCodeFactory;
 @NoArgsConstructor
 @AllArgsConstructor
 public class Ticket {
-    private TicketCodeFactory codeFactory;
-
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
     @Column(name = "id")
@@ -61,13 +59,14 @@ public class Ticket {
     @Column(name = "version", nullable = false, columnDefinition = "BIGINT DEFAULT 0")
     private Long version;
 
-    // Constructor específico para inicializar valores por defecto
-    public Ticket(String titulo, String descripcion) {
-        this.codigo = codeFactory.generarCodigo();
-        this.titulo = titulo;
-        this.descripcion = descripcion;
-        this.estado = "PENDIENTE";
-        this.fechaCreacion = Instant.now();
-        this.fechaActualizacion = Instant.now();
-    }
+    // // Constructor específico para inicializar valores por defecto
+    // public Ticket(String titulo, String descripcion, TicketCodeFactory
+    // codeFactory) {
+    // this.codigo = codeFactory.generarCodigo();
+    // this.titulo = titulo;
+    // this.descripcion = descripcion;
+    // this.estado = "PENDIENTE";
+    // this.fechaCreacion = Instant.now();
+    // this.fechaActualizacion = Instant.now();
+    // }
 }

@@ -10,18 +10,24 @@ import lombok.RequiredArgsConstructor;
 
 import org.springframework.stereotype.Service;
 
+import java.time.Instant;
 import java.util.List;
 import java.util.Optional;
 
 @Service("ticketService")
 @RequiredArgsConstructor
 public class TicketServiceImpl implements TicketService {
-    private TicketRepository ticketRepository;
-    private TicketCodeFactory codeFactory;
+
+    private final TicketRepository ticketRepository; // ← final
+    private final TicketCodeFactory codeFactory; // ← final
 
     @Override
     public Ticket crearTicket(Ticket ticket) {
         ticket.setCodigo(codeFactory.generarCodigo());
+        ticket.setEstado("PENDIENTE");
+        ticket.setFechaCreacion(Instant.now());
+        ticket.setFechaActualizacion(Instant.now());
+        ticket.setVersion(0L);
         return ticketRepository.save(ticket);
     }
 
@@ -32,19 +38,24 @@ public class TicketServiceImpl implements TicketService {
 
     @Override
     public Ticket actualizarTicket(Ticket ticket) {
+        if (ticket.getId() == null) {
+            throw new IllegalArgumentException("El id del ticket no puede ser null");
+        }
+
         Ticket existing = ticketRepository.findById(ticket.getId())
                 .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
 
         existing.setTitulo(ticket.getTitulo());
         existing.setDescripcion(ticket.getDescripcion());
-        existing.setProbabilidad(ticket.getProbabilidad());
+        existing.setUrgencia(ticket.getUrgencia());
+        existing.setFechaActualizacion(Instant.now());
 
         return ticketRepository.save(existing);
     }
 
     @Override
     public List<Ticket> obtenerTodosTickets() {
-        return ticketRepository.findAll().stream().toList();
+        return ticketRepository.findAll();
     }
 
     @Override

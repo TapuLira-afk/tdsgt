@@ -26,6 +26,7 @@ import org.springframework.web.bind.annotation.RequestBody;
 @RequiredArgsConstructor
 @RequestMapping("/api/tickets")
 public class TicketController {
+
     private final TicketService ticketService;
     private final TicketRestMapper ticketRestMapper;
 
@@ -46,27 +47,26 @@ public class TicketController {
     public ResponseEntity<TicketResponseDto> createTicket(@RequestBody TicketRequestDto createdDto) {
         Ticket saved = ticketService.crearTicket(ticketRestMapper.toDtoTicket(createdDto));
         URI location = URI.create("/api/tickets/" + saved.getId());
-
         return ResponseEntity.created(location).body(ticketRestMapper.toDto(saved));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<TicketResponseDto> updateTicket(@PathVariable Long id,
             @RequestBody TicketRequestDto request) {
-        Ticket ticket = ticketRestMapper.toDtoTicket(request);
+
+        Ticket ticket = new Ticket();
+        ticket.setId(id);
+        ticket.setTitulo(request.titulo());
+        ticket.setDescripcion(request.descripcion());
+        ticket.setUrgencia(request.urgencia());
 
         Ticket updatedTicket = ticketService.actualizarTicket(ticket);
-
         TicketResponseDto response = ticketRestMapper.toDto(updatedTicket);
-
-        return ResponseEntity.ok()
-                .body(response);
+        return ResponseEntity.ok().body(response);
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTask(
-            @PathVariable Long id) {
-
+    public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
         ticketService.deleteTicket(id);
         return ResponseEntity.noContent().build();
     }
