@@ -1,9 +1,11 @@
 package com.tickets.service.application.services;
 
 import com.tickets.service.application.usecases.TicketCodeFactory;
+import com.tickets.service.application.usecases.TicketProducerService;
 import com.tickets.service.application.usecases.TicketService;
 import com.tickets.service.infraestructure.repository.TicketRepository;
 import com.tickets.service.model.Ticket;
+import com.tickets.service.model.valueObject.EstadoTicket;
 
 import jakarta.persistence.EntityNotFoundException;
 import lombok.RequiredArgsConstructor;
@@ -18,16 +20,20 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class TicketServiceImpl implements TicketService {
 
-    private final TicketRepository ticketRepository; // ← final
-    private final TicketCodeFactory codeFactory; // ← final
+    private final TicketRepository ticketRepository;
+    private final TicketCodeFactory codeFactory;
+    private TicketProducerService producerService;
 
     @Override
     public Ticket crearTicket(Ticket ticket) {
         ticket.setCodigo(codeFactory.generarCodigo());
-        ticket.setEstado("PENDIENTE");
+        ticket.setEstado(EstadoTicket.PENDIENTE);
         ticket.setFechaCreacion(Instant.now());
         ticket.setFechaActualizacion(Instant.now());
         ticket.setVersion(0L);
+
+        producerService.sendFileCreateMessage(ticket);
+
         return ticketRepository.save(ticket);
     }
 
@@ -39,7 +45,7 @@ public class TicketServiceImpl implements TicketService {
     @Override
     public Ticket actualizarTicket(Ticket ticket) {
         if (ticket.getId() == null) {
-            throw new IllegalArgumentException("El id del ticket no puede ser null");
+            throw new IllegalArgumentException("The ticket id cannot be null");
         }
 
         Ticket existing = ticketRepository.findById(ticket.getId())

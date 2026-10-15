@@ -3,6 +3,8 @@ package com.tickets.service.infraestructure.adapters.dto.in;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import com.tickets.service.model.valueObject.EstadoTicket;
+
 public record TicketResponseDto(
                 Long id,
                 String codigo,
@@ -11,7 +13,7 @@ public record TicketResponseDto(
                 String categoria,
                 Integer urgencia,
                 BigDecimal probabilidad,
-                String estado,
+                EstadoTicket estado,
                 String decisionId,
                 Instant fechaCreacion,
                 Instant fechaActualizacion,

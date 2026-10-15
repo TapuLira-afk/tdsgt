@@ -8,6 +8,8 @@ import lombok.NoArgsConstructor;
 import java.math.BigDecimal;
 import java.time.Instant;
 
+import com.tickets.service.model.valueObject.EstadoTicket;
+
 @Entity
 @Table(name = "tickets")
 @Data
@@ -38,8 +40,9 @@ public class Ticket {
     @Column(name = "probabilidad", precision = 5, scale = 4)
     private BigDecimal probabilidad;
 
-    @Column(name = "estado", nullable = false, length = 20)
-    private String estado;
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 20)
+    private EstadoTicket estado;
 
     @Column(name = "decision_id", length = 36)
     private String decisionId;

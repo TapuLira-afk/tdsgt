@@ -9,6 +9,7 @@ import com.tickets.service.infraestructure.adapters.dto.on.TicketRequestDto;
 import com.tickets.service.infraestructure.adapters.mapper.TicketRestMapper;
 import com.tickets.service.model.Ticket;
 
+import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
 
 import java.net.URI;
@@ -44,7 +45,7 @@ public class TicketController {
     }
 
     @PostMapping
-    public ResponseEntity<TicketResponseDto> createTicket(@RequestBody TicketRequestDto createdDto) {
+    public ResponseEntity<TicketResponseDto> createTicket(@Valid @RequestBody TicketRequestDto createdDto) {
         Ticket saved = ticketService.crearTicket(ticketRestMapper.toDtoTicket(createdDto));
         URI location = URI.create("/api/tickets/" + saved.getId());
         return ResponseEntity.created(location).body(ticketRestMapper.toDto(saved));
