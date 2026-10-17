@@ -1,7 +1,9 @@
 package com.tickets.service.application.usecases;
 
-public interface TicketProducerService {
-    void sendFileCreateMessage(Object message);
+import com.tickets.service.infraestructure.adapters.dto.in.KafkaResponseDto;
 
-    void sendPaymentUpdate(Object message);
+public interface TicketProducerService {
+    void sendTicketEvent(KafkaResponseDto event);
+
+    void sendTicketEventJson(String key, String payload);
 }

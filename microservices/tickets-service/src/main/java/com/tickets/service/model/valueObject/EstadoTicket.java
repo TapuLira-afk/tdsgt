@@ -1,5 +1,6 @@
 package com.tickets.service.model.valueObject;
 
+import java.util.Locale;
 import java.util.Optional;
 
 public enum EstadoTicket {
@@ -28,12 +29,14 @@ public enum EstadoTicket {
 
     /**
      * Convierte un String a enum ignorando mayúsculas/minúsculas y espacios.
-     * Útil al leer desde la BD, Kafka o JSON poco fiable.
+     * Devuelve Optional.empty() si el valor es nulo, vacío o no coincide.
      */
     public static Optional<EstadoTicket> fromString(String valor) {
-        if (valor == null) return Optional.empty();
+        if (valor == null || valor.isBlank()) {
+            return Optional.empty();
+        }
         try {
-            return Optional.of(valueOf(valor.trim().toUpperCase()));
+            return Optional.of(valueOf(valor.trim().toUpperCase(Locale.ROOT)));
         } catch (IllegalArgumentException e) {
             return Optional.empty();
         }

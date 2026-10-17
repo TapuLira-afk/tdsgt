@@ -66,7 +66,6 @@ CREATE TABLE ticket_historial (
     urgencia_nueva      SMALLINT,
     origen              VARCHAR(30) NOT NULL
                         CHECK (origen IN ('CREACION', 'DECISION', 'MANUAL')),
-    detalle             JSONB,
     fecha_cambio        TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 
