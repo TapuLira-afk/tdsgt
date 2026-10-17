@@ -6,12 +6,12 @@ import java.util.Optional;
 
 public interface TicketService {
     Ticket crearTicket(Ticket ticket);
-    
+
     Optional<Ticket> obtenerTicket(Long id);
-    
+
     Ticket actualizarTicket(Ticket ticket);
-    
+
     List<Ticket> obtenerTodosTickets();
 
-    void deleteTicket(Long id);
+    void deleteTicket(Long id, String usuario);
 }

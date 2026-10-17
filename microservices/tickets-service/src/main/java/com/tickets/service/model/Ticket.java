@@ -61,6 +61,14 @@ public class Ticket {
     @Column(name = "fecha_procesado")
     private Instant fechaProcesado;
 
+    // ---------- Soft delete ----------
+
+    @Column(name = "deleted_at")
+    private Instant deletedAt;
+
+    @Column(name = "deleted_by", length = 100)
+    private String deletedBy;
+
     @Builder.Default
     @Version
     @Column(name = "version", nullable = false)
@@ -103,5 +111,18 @@ public class Ticket {
 
     public void marcarError() {
         this.estado = EstadoTicket.ERROR;
+    }
+
+    public void eliminar(String usuario) {
+        if (this.deletedAt != null) {
+            return; // idempotente
+        }
+        this.deletedAt = Instant.now();
+        this.deletedBy = usuario;
+        this.estado = EstadoTicket.ELIMINADO;
+    }
+
+    public boolean isEliminado() {
+        return this.deletedAt != null;
     }
 }

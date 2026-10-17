@@ -4,6 +4,7 @@ import jakarta.persistence.*;
 import lombok.*;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
+import org.springframework.data.domain.Persistable;
 
 import com.tickets.service.model.valueObject.OutboxStatus;
 
@@ -20,7 +21,7 @@ import java.util.UUID;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class OutboxEvent {
+public class OutboxEvent implements Persistable<UUID> {
 
     @Id
     @Column(name = "id", nullable = false, updatable = false)
@@ -56,6 +57,18 @@ public class OutboxEvent {
 
     @Column(name = "error_message", columnDefinition = "TEXT")
     private String errorMessage;
+
+    // ---------- Persistable ----------
+
+    /**
+     * Siempre es nuevo: la creación del evento es la única operación
+     * que hace save(). El publisher modifica el estado de la entidad
+     * ya gestionada (dirty checking), no hace save().
+     */
+    @Override
+    public boolean isNew() {
+        return true;
+    }
 
     // ---------- Lifecycle ----------
 

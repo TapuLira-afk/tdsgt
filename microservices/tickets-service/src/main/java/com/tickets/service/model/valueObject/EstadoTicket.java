@@ -7,7 +7,8 @@ public enum EstadoTicket {
 
     PENDIENTE("Pendiente de clasificación"),
     PROCESADO("Procesado correctamente"),
-    ERROR("Error en el procesamiento");
+    ERROR("Error en el procesamiento"),
+    ELIMINADO("Eliminado lógicamente");
 
     private final String descripcion;
 
@@ -19,12 +20,21 @@ public enum EstadoTicket {
         return descripcion;
     }
 
+    /**
+     * Estados en los que el ticket ya no va a cambiar por el flujo normal
+     * de clasificación (consumidor de tickets.service).
+     * ELIMINADO se considera final: no debe volver a procesarse.
+     */
     public boolean esFinal() {
-        return this == PROCESADO || this == ERROR;
+        return this == PROCESADO || this == ERROR || this == ELIMINADO;
     }
 
     public boolean esPendiente() {
         return this == PENDIENTE;
+    }
+
+    public boolean esEliminado() {
+        return this == ELIMINADO;
     }
 
     /**

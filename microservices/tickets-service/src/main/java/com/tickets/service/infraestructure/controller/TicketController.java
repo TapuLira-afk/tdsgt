@@ -67,8 +67,8 @@ public class TicketController {
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTask(@PathVariable Long id) {
-        ticketService.deleteTicket(id);
+    public ResponseEntity<Void> deleteTask(@PathVariable Long id, @RequestBody String user) {
+        ticketService.deleteTicket(id, user);
         return ResponseEntity.noContent().build();
     }
 }

@@ -3,6 +3,7 @@ package com.tickets.service.application.usecases;
 import java.util.List;
 
 import com.tickets.service.infraestructure.adapters.dto.in.HistorialResponseDto;
+import com.tickets.service.model.valueObject.EstadoTicket;
 
 public interface HistorialService {
 
@@ -15,4 +16,6 @@ public interface HistorialService {
     void registrarClasificacion(Long ticketId, String categoriaAnterior, Integer urgenciaAnterior);
 
     void registrarCambioManual(Long ticketId, Long operadorId);
+
+    void registrarEliminacion(Long ticketId, EstadoTicket estadoAnterior);
 }

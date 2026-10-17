@@ -57,8 +57,9 @@ public class TicketServiceImpl implements TicketService {
     }
 
     @Override
+    @Transactional
     public Optional<Ticket> obtenerTicket(Long id) {
-        return ticketRepository.findById(id);
+        return ticketRepository.findActivoById(id);
     }
 
     @Override
@@ -68,7 +69,7 @@ public class TicketServiceImpl implements TicketService {
             throw new IllegalArgumentException("The ticket id cannot be null");
         }
 
-        Ticket existing = ticketRepository.findById(ticket.getId())
+        Ticket existing = ticketRepository.findActivoById(ticket.getId())
                 .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
 
         existing.setTitulo(ticket.getTitulo());
@@ -86,16 +87,24 @@ public class TicketServiceImpl implements TicketService {
     @Override
     @Transactional
     public List<Ticket> obtenerTodosTickets() {
-        return ticketRepository.findAll();
+        return ticketRepository.findAllActivos();
     }
 
     @Override
     @Transactional
-    public void deleteTicket(Long id) {
-        Ticket existing = ticketRepository.findById(id)
+    public void deleteTicket(Long id, String usuario) {
+        Ticket existing = ticketRepository.findByIdIncludingDeleted(id)
                 .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
 
-        ticketRepository.delete(existing);
+        if (existing.isEliminado()) {
+            log.debug("Ticket {} ya estaba eliminado, se ignora", id);
+            return;
+        }
+
+        EstadoTicket estadoAnterior = existing.getEstado();
+        existing.eliminar(usuario);
+        historialService.registrarEliminacion(id, estadoAnterior);
+        log.info("Ticket {} eliminado por {}", id, usuario);
     }
 
     /**

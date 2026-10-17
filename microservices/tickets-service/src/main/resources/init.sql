@@ -15,11 +15,13 @@ CREATE TABLE tickets (
     urgencia            SMALLINT CHECK (urgencia BETWEEN 1 AND 5),
     probabilidad        NUMERIC(5,4) CHECK (probabilidad BETWEEN 0 AND 1),
     estado              VARCHAR(20) NOT NULL DEFAULT 'PENDIENTE'
-                        CHECK (estado IN ('PENDIENTE', 'PROCESADO', 'ERROR')),
+                        CHECK (estado IN ('PENDIENTE', 'PROCESADO', 'ERROR', 'ELIMINADO')),
     decision_id         VARCHAR(36),
     fecha_creacion      TIMESTAMPTZ NOT NULL DEFAULT now(),
     fecha_actualizacion TIMESTAMPTZ NOT NULL DEFAULT now(),
     fecha_procesado     TIMESTAMPTZ,
+    deleted_at          TIMESTAMPTZ,
+    deleted_by          VARCHAR(100),
     version             BIGINT NOT NULL DEFAULT 0
 );
 COMMENT ON TABLE  tickets IS 'Tickets de soporte creados por los usuarios';
@@ -28,15 +30,17 @@ COMMENT ON COLUMN tickets.descripcion IS 'Detalle completo del problema o solici
 COMMENT ON COLUMN tickets.categoria IS 'Categoría asignada por la IA (soporte, ventas, facturación...)';
 COMMENT ON COLUMN tickets.urgencia IS 'Nivel de urgencia 1-5 asignado por la IA';
 COMMENT ON COLUMN tickets.probabilidad IS 'Confianza de la decisión de la IA (0.0 - 1.0)';
-COMMENT ON COLUMN tickets.estado IS 'PENDIENTE | PROCESADO | ERROR';
+COMMENT ON COLUMN tickets.estado IS 'PENDIENTE | PROCESADO | ERROR | ELIMINADO';
 COMMENT ON COLUMN tickets.decision_id IS 'Referencia al documento Decision en MongoDB';
+COMMENT ON COLUMN tickets.deleted_at IS 'Soft delete: NULL = activo, fecha = eliminado lógicamente';
+COMMENT ON COLUMN tickets.deleted_by IS 'Usuario/servicio que solicitó la eliminación';
 
 -- ============================================================
 -- Índices sobre tickets
 -- ============================================================
-CREATE UNIQUE INDEX idx_tickets_codigo 
+CREATE UNIQUE INDEX idx_tickets_codigo
     ON tickets (codigo);
-    
+
 CREATE INDEX idx_tickets_estado_fecha
     ON tickets (estado, fecha_creacion);
 
@@ -47,6 +51,11 @@ CREATE INDEX idx_tickets_decision_id
     ON tickets (decision_id)
     WHERE decision_id IS NOT NULL;
 
+-- Índice parcial: acelera los listados que excluyen los eliminados
+CREATE INDEX idx_tickets_activos
+    ON tickets (fecha_creacion)
+    WHERE deleted_at IS NULL;
+
 -- ============================================================
 -- Secuencias
 -- ============================================================
@@ -54,10 +63,12 @@ CREATE SEQUENCE ticket_codigo_seq START 1;
 
 -- ============================================================
 -- Tabla de historial: ticket_historial
+--   ON DELETE RESTRICT: nunca se propaga el borrado del ticket
 -- ============================================================
 CREATE TABLE ticket_historial (
     id                  BIGSERIAL PRIMARY KEY,
-    ticket_id           BIGINT NOT NULL REFERENCES tickets(id) ON DELETE CASCADE,
+    ticket_id           BIGINT NOT NULL
+                        REFERENCES tickets(id) ON DELETE RESTRICT,
     estado_anterior     VARCHAR(20),
     estado_nuevo        VARCHAR(20) NOT NULL,
     categoria_anterior  VARCHAR(50),
@@ -102,10 +113,11 @@ CREATE INDEX idx_outbox_aggregate
 -- Tabla opcional: processed_events (idempotencia de consumers)
 -- ============================================================
 CREATE TABLE processed_events (
+    id              BIGSERIAL PRIMARY KEY,
     event_id        UUID NOT NULL,
     consumer_group  VARCHAR(100) NOT NULL,
     processed_at    TIMESTAMPTZ NOT NULL DEFAULT now(),
-    PRIMARY KEY (event_id, consumer_group)
+    CONSTRAINT uq_processed_event UNIQUE (event_id, consumer_group)
 );
 
 COMMENT ON TABLE processed_events IS 'Registro de eventos ya procesados para idempotencia';

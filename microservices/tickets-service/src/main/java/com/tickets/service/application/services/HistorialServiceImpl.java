@@ -67,8 +67,13 @@ public class HistorialServiceImpl implements HistorialService {
     @Override
     @Transactional
     public void registrarClasificacion(Long ticketId, String categoriaAnterior, Integer urgenciaAnterior) {
-        Ticket ticket = ticketRepository.findById(ticketId)
+        Ticket ticket = ticketRepository.findByIdIncludingDeleted(ticketId)
                 .orElseThrow(() -> new EntityNotFoundException("Ticket no encontrado"));
+
+        if (ticket.getEstado() == EstadoTicket.ELIMINADO) {
+            log.warn("Se ignora clasificación para ticket {} en estado {}", ticketId, ticket.getEstado());
+            return;
+        }
 
         historialRepository.save(TicketHistorial.builder()
                 .ticketId(ticketId)
@@ -84,8 +89,13 @@ public class HistorialServiceImpl implements HistorialService {
     @Override
     @Transactional
     public void registrarCambioManual(Long ticketId, Long operadorId) {
-        Ticket ticket = ticketRepository.findById(ticketId)
+        Ticket ticket = ticketRepository.findByIdIncludingDeleted(ticketId)
                 .orElseThrow(() -> new EntityNotFoundException("Ticket no encontrado"));
+
+        if (ticket.getEstado() == EstadoTicket.ELIMINADO) {
+            log.warn("Se ignora cambio manual para ticket {} en estado {}", ticketId, ticket.getEstado());
+            return;
+        }
 
         historialRepository.save(TicketHistorial.builder()
                 .ticketId(ticketId)
@@ -95,9 +105,24 @@ public class HistorialServiceImpl implements HistorialService {
                 .build());
     }
 
+    @Override
+    @Transactional
+    public void registrarEliminacion(Long ticketId, EstadoTicket estadoAnterior) {
+        historialRepository.save(TicketHistorial.builder()
+                .ticketId(ticketId)
+                .estadoAnterior(estadoAnterior)
+                .estadoNuevo(EstadoTicket.ELIMINADO)
+                .origen(OrigenCambio.MANUAL)
+                .fechaCambio(Instant.now())
+                .build());
+        log.info("Ticket {} eliminado", ticketId);
+    }
+
     // ---------- Helpers ----------
 
     private void verificarTicketExiste(Long ticketId) {
+        // existsById incluye tickets soft-deleted: la fila sigue existiendo,
+        // y queremos permitir consultar el historial de un ticket eliminado.
         if (!ticketRepository.existsById(ticketId)) {
             throw new EntityNotFoundException("Ticket no encontrado: " + ticketId);
         }
