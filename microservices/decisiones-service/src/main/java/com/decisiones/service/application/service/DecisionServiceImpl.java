@@ -1,13 +1,15 @@
 package com.decisiones.service.application.service;
 
-import java.util.Optional;
-
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import com.decisiones.service.application.usecases.DecisionService;
+import com.decisiones.service.application.usecases.layaDecisionService;
+import com.decisiones.service.domain.model.Decision;
 import com.decisiones.service.infrastructure.adapter.dto.in.DecisionResponseDto;
 import com.decisiones.service.infrastructure.adapter.dto.on.DecisionRequestDto;
+import com.decisiones.service.infrastructure.adapter.mapper.DecisionMapper;
+import com.decisiones.service.infrastructure.repository.DecisionRepository;
 
 import lombok.RequiredArgsConstructor;
 
@@ -15,18 +17,23 @@ import lombok.RequiredArgsConstructor;
 @RequiredArgsConstructor
 public class DecisionServiceImpl implements DecisionService {
 
-    @Override
-    @Transactional
-    public DecisionResponseDto guardarDecision(DecisionRequestDto decision) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'guardarDecision'");
-    }
+    private final layaDecisionService layaEngine;
+    private final DecisionRepository repository;
+    private final DecisionMapper mapper;
 
-    @Override
     @Transactional
-    public Optional<DecisionResponseDto> obtenerPorTicket(Long ticketId) {
-        // TODO Auto-generated method stub
-        throw new UnsupportedOperationException("Unimplemented method 'obtenerPorTicket'");
-    }
+    @Override
+    public DecisionResponseDto procesar(DecisionRequestDto dto) {
+        // 1. Construir el texto para la IA
+        String texto = dto.tituloDescripcion();
 
+        // 2. Llamar al engine → devuelve una Decision (entidad)
+        Decision decision = layaEngine.decidir(dto.ticketId(), texto);
+
+        // 3. Guardar la ENTIDAD en MongoDB
+        Decision saved = repository.save(decision);
+
+        // 4. Mapear la entidad guardada (con id asignado por Mongo) al DTO de respuesta
+        return mapper.toDto(saved);
+    }
 }

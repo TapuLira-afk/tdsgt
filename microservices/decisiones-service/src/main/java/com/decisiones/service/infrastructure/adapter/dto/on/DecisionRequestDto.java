@@ -11,7 +11,7 @@ public record DecisionRequestDto(
         String occurredAt,
         Long ticketId,
         String codigo,
-        String titulo,
+        String tituloDescripcion,
         String categoria,
         Integer urgencia,
         BigDecimal probabilidad,

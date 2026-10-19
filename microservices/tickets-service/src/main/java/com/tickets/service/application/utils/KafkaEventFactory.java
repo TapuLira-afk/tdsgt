@@ -19,7 +19,7 @@ public class KafkaEventFactory {
                         .toString(),
                 ticket.getId(),
                 ticket.getCodigo(),
-                ticket.getTitulo(),
+                ticket.getTitulo() + " - " + ticket.getDescripcion(),
                 ticket.getCategoria(),
                 ticket.getUrgencia(),
                 ticket.getProbabilidad(),

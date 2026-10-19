@@ -91,7 +91,7 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
 
     private void notificarCreacion(KafkaResponseDto event) {
         log.info("📧 [NOTIFICACIÓN] Ticket {} creado: '{}'",
-                event.codigo(), event.titulo());
+                event.codigo(), event.tituloDescripcion());
     }
 
     private void notificarClasificacion(KafkaResponseDto event) {
