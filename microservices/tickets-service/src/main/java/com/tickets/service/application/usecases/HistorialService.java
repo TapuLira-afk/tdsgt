@@ -3,7 +3,7 @@ package com.tickets.service.application.usecases;
 import java.util.List;
 
 import com.tickets.service.infraestructure.adapters.dto.in.HistorialResponseDto;
-import com.tickets.service.model.valueObject.EstadoTicket;
+import com.trazabilidad.common.enums.EstadoTicket;
 
 public interface HistorialService {
 

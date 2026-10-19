@@ -2,7 +2,7 @@ package com.tickets.service.model;
 
 import java.time.Instant;
 
-import com.tickets.service.model.valueObject.EstadoTicket;
+import com.trazabilidad.common.enums.EstadoTicket;
 import com.tickets.service.model.valueObject.OrigenCambio;
 
 import jakarta.persistence.Column;

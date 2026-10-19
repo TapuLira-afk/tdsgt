@@ -6,16 +6,17 @@
     <parent>
         <groupId>org.springframework.boot</groupId>
         <artifactId>spring-boot-starter-parent</artifactId>
-        <version>4.0.0</version>
+        <version>4.1.1</version>
         <relativePath/>
     </parent>
 
-    <groupId>com.tdsgt</groupId>
+    <groupId>tdsgt.microservices</groupId>
     <artifactId>microservicios</artifactId>
     <version>1.0.0</version>
     <packaging>pom</packaging>
 
     <modules>
+        <module>common</module>
         <module>tickets-service</module>
         <module>decisiones-service</module>
         <module>eureka-server</module>
@@ -23,11 +24,14 @@
 
     <properties>
         <java.version>25</java.version>
-        <spring-cloud.version>2025.1.2</spring-cloud.version>
+        <spring-cloud.version>2025.1.3</spring-cloud.version>
+        <org.mapstruct.version>1.6.3</org.mapstruct.version>
+        <org.projectlombok.version>1.18.42</org.projectlombok.version>
     </properties>
 
     <dependencyManagement>
         <dependencies>
+            <!-- BOM de Spring Cloud -->
             <dependency>
                 <groupId>org.springframework.cloud</groupId>
                 <artifactId>spring-cloud-dependencies</artifactId>
@@ -35,10 +39,12 @@
                 <type>pom</type>
                 <scope>import</scope>
             </dependency>
+
+            <!-- common: versión gestionada en el padre -->
             <dependency>
-                <groupId>org.springframework.kafka</groupId>
-                <artifactId>spring-kafka</artifactId>
-                <version>${spring-kafka.version}</version>
+                <groupId>tdsgt.microservices</groupId>
+                <artifactId>common</artifactId>
+                <version>${project.version}</version>
             </dependency>
         </dependencies>
     </dependencyManagement>

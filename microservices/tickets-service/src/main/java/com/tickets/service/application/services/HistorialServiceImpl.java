@@ -16,7 +16,7 @@ import com.tickets.service.infraestructure.repository.TicketHistorialRepository;
 import com.tickets.service.infraestructure.repository.TicketRepository;
 import com.tickets.service.model.Ticket;
 import com.tickets.service.model.TicketHistorial;
-import com.tickets.service.model.valueObject.EstadoTicket;
+import com.trazabilidad.common.enums.EstadoTicket;
 import com.tickets.service.model.valueObject.OrigenCambio;
 
 import java.time.Instant;

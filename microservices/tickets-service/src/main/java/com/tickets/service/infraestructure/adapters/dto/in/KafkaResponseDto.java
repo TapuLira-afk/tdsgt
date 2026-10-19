@@ -3,7 +3,7 @@ package com.tickets.service.infraestructure.adapters.dto.in;
 import java.math.BigDecimal;
 import java.util.UUID;
 
-import com.tickets.service.model.valueObject.EstadoTicket;
+import com.trazabilidad.common.enums.EstadoTicket;
 
 public record KafkaResponseDto(
         UUID eventId, // ← idempotencia (processed_events)

@@ -44,6 +44,7 @@ services:
       - db_decision_password
     volumes:
       - mongodb_data:/data/db
+      - ./microservices/decisiones-service/src/main/resources/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
     networks:
       - microservice-network
 
@@ -78,6 +79,20 @@ services:
       timeout: 5s
       retries: 10
       start_period: 60s
+      
+  laya:
+    image: bmw8080/laya-decision-api:latest
+    restart: unless-stopped
+    ports:
+      - "8765:8765"
+    networks:
+      - microservice-network
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8765/readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   tickets-service:
     build:
@@ -110,9 +125,10 @@ services:
     ports:
       - "8082:8082"
     environment:
-      SPRING_DATASOURCE_USERNAME: tapulira
-      SPRING_DATASOURCE_PASSWORD_FILE:  /run/secrets/db_decision_password
+      SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/"
+      SPRING_DATA_MONGODB_URI: "mongodb://tapulira:$${db_decision_password}@decision_db:27017/decision_db?authSource=admin"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
+      LAYA_BASE_URL: http://laya:8765
     depends_on:
       kafka:
         condition: service_healthy
@@ -120,6 +136,8 @@ services:
         condition: service_started
       decision_db:
         condition: service_started
+      laya:
+        condition: service_healthy
     secrets:
       - db_decision_password
     networks:

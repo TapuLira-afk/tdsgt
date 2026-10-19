@@ -10,7 +10,7 @@ import lombok.Setter;
 import java.math.BigDecimal;
 import java.time.Instant;
 
-import com.tickets.service.model.valueObject.EstadoTicket;
+import com.trazabilidad.common.enums.EstadoTicket;
 
 @Entity
 @Table(name = "tickets")

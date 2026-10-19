@@ -1,7 +1,7 @@
 package com.tickets.service.infraestructure.repository;
 
 import com.tickets.service.model.Ticket;
-import com.tickets.service.model.valueObject.EstadoTicket;
+import com.trazabilidad.common.enums.EstadoTicket;
 
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Query;
