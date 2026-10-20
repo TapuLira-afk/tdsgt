@@ -40,6 +40,7 @@
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-graphql</artifactId>
 		</dependency>
+
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
 			<artifactId>spring-boot-starter-validation</artifactId>
@@ -165,6 +166,38 @@
 					</annotationProcessorPaths>
 				</configuration>
 			</plugin>
-		</plugins>
-	</build>
-</project>
+        <plugin>
+            <groupId>io.github.kobylynskyi</groupId>
+            <artifactId>graphql-codegen-maven-plugin</artifactId>
+            <version>5.10.0</version>
+            <executions>
+                <execution>
+                    <goals>
+                        <goal>generate</goal>
+                    </goals>
+                    <configuration>
+                        <!-- all config options: 
+                        https://github.com/kobylynskyi/graphql-java-codegen/blob/main/docs/codegen-options.md
+                        -->
+                        <graphqlSchemas>
+                            <includePattern>schema\.graphqls</includePattern>
+                        </graphqlSchemas>
+                        <outputDir>${project.build.directory}/generated-sources/graphql</outputDir>
+                        <packageName>io.github.kobylynskyi.bikeshop.graphql.model</packageName>
+                        <customTypesMapping>
+                            <DateTime>java.util.Date</DateTime>
+                            <Price.amount>java.math.BigDecimal</Price.amount>
+                        </customTypesMapping>
+                        <customAnnotationsMapping>
+                            <EpochMillis>
+                                <annotation>com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.json.EpochMillisScalarDeserializer.class)</annotation>
+                            </EpochMillis>
+                        </customAnnotationsMapping>
+                        <modelNameSuffix>TO</modelNameSuffix>
+                    </configuration>
+                </execution>
+            </executions>
+        </plugin>
+			</plugins>
+		</build>
+	</project>
