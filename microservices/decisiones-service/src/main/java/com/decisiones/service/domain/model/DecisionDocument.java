@@ -18,7 +18,7 @@ import lombok.Setter;
 @Builder
 @NoArgsConstructor
 @AllArgsConstructor
-public class Decision {
+public class DecisionDocument {
 
     @Id
     private String id;

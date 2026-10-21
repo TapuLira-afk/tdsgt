@@ -1,0 +1,54 @@
+scalar Long
+scalar DateTime
+
+enum Categoria {
+    SOPORTE
+    VENTAS
+    FACTURACION
+    INFORMATICA
+}
+
+enum Urgencia {
+    NIVEL_1
+    NIVEL_2
+    NIVEL_3
+    NIVEL_4
+    NIVEL_5
+}
+
+type Decision {
+    id: ID!
+    ticketId: Long!
+    categoria: Categoria!
+    urgencia: Urgencia!              # ← typo corregido
+    probabilidad: Float!        # Float GraphQL → Double Java por defecto
+    fechaDecision: DateTime!
+    textoOriginal: String!
+}
+
+input DecisionInput {
+    ticketId: Long!
+    categoria: Categoria!
+    urgencia: Urgencia!
+    probabilidad: Float!
+    fechaDecision: DateTime!
+    textoOriginal: String!
+}
+
+type Probability {
+    key: String!
+    value: Float!
+}
+
+type LayaAnswer {
+    name: String
+    type: String
+    choice: String
+    score: Float
+    probabilities: [Probability]
+    confidence: Float!
+}
+
+type Query {
+    analizar(texto: String!): [LayaAnswer]
+}

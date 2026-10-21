@@ -128,6 +128,15 @@
 			<artifactId>spring-retry</artifactId>
 			<version>2.0.11</version>
 		</dependency>
+		<dependency>
+			<groupId>com.graphql-java</groupId>
+			<artifactId>graphql-java-extended-scalars</artifactId>
+			<version>22.0</version>
+		</dependency>
+		<dependency>
+			<groupId>jakarta.validation</groupId>
+			<artifactId>jakarta.validation-api</artifactId>
+		</dependency>
 	</dependencies>
 
 	<build>
@@ -166,38 +175,35 @@
 					</annotationProcessorPaths>
 				</configuration>
 			</plugin>
-        <plugin>
-            <groupId>io.github.kobylynskyi</groupId>
-            <artifactId>graphql-codegen-maven-plugin</artifactId>
-            <version>5.10.0</version>
-            <executions>
-                <execution>
-                    <goals>
-                        <goal>generate</goal>
-                    </goals>
-                    <configuration>
-                        <!-- all config options: 
-                        https://github.com/kobylynskyi/graphql-java-codegen/blob/main/docs/codegen-options.md
-                        -->
-                        <graphqlSchemas>
-                            <includePattern>schema\.graphqls</includePattern>
-                        </graphqlSchemas>
-                        <outputDir>${project.build.directory}/generated-sources/graphql</outputDir>
-                        <packageName>io.github.kobylynskyi.bikeshop.graphql.model</packageName>
-                        <customTypesMapping>
-                            <DateTime>java.util.Date</DateTime>
-                            <Price.amount>java.math.BigDecimal</Price.amount>
-                        </customTypesMapping>
-                        <customAnnotationsMapping>
-                            <EpochMillis>
-                                <annotation>com.fasterxml.jackson.databind.annotation.JsonDeserialize(using = com.example.json.EpochMillisScalarDeserializer.class)</annotation>
-                            </EpochMillis>
-                        </customAnnotationsMapping>
-                        <modelNameSuffix>TO</modelNameSuffix>
-                    </configuration>
-                </execution>
-            </executions>
-        </plugin>
-			</plugins>
-		</build>
-	</project>
+			<plugin>
+				<groupId>io.github.kobylynskyi</groupId>
+				<artifactId>graphql-codegen-maven-plugin</artifactId>
+				<version>${graphql-codegen.version}</version>
+				<executions>
+					<execution>
+						<!-- ⬇️ Esta línea es la clave ⬇️ -->
+						<?m2e execute onConfiguration?>
+						<goals>
+							<goal>generate</goal>
+						</goals>
+						<configuration>
+							<!-- ... tu configuración existente ... -->
+							<graphqlSchemaPaths>
+								<graphqlSchemaPath>${project.basedir}/src/main/resources/graphql/schema.graphqls</graphqlSchemaPath>
+							</graphqlSchemaPaths>
+							<outputDir>${project.build.directory}/generated-sources/graphql</outputDir>
+							<packageName>com.decisiones.service.graphql.codegen</packageName>
+							<customTypesMapping>
+								<Long>java.lang.Long</Long>
+								<DateTime>java.time.LocalDateTime</DateTime>
+							</customTypesMapping>
+							<modelNameSuffix>TO</modelNameSuffix>
+							<modelValidationAnnotation>@jakarta.validation.constraints.NotNull</modelValidationAnnotation>
+							<generateApis>false</generateApis>
+						</configuration>
+					</execution>
+				</executions>
+			</plugin>
+		</plugins>
+	</build>
+</project>

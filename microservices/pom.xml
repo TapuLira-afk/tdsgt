@@ -27,6 +27,7 @@
         <spring-cloud.version>2025.1.3</spring-cloud.version>
         <org.mapstruct.version>1.6.3</org.mapstruct.version>
         <org.projectlombok.version>1.18.42</org.projectlombok.version>
+        <graphql-codegen.version>5.10.0</graphql-codegen.version>
     </properties>
 
     <dependencyManagement>

@@ -1,56 +1,49 @@
 package com.decisiones.service.infrastructure.adapter.mapper;
 
-import com.decisiones.service.domain.model.Decision;
-import com.decisiones.service.infrastructure.adapter.dto.in.DecisionResponseDto;
-import com.decisiones.service.infrastructure.adapter.dto.on.DecisionRequestDto;
+import com.decisiones.service.domain.model.DecisionDocument;
+import com.decisiones.service.domain.valueobject.CategoriaTicket;
+import com.decisiones.service.domain.valueobject.UrgenciaTicket;
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
+import org.mapstruct.MappingConstants;
 import org.mapstruct.ReportingPolicy;
 
-import java.time.LocalDateTime;
-import java.time.format.DateTimeFormatter;
-import java.util.List;
+import com.decisiones.service.graphql.codegen.CategoriaTO;
+import com.decisiones.service.graphql.codegen.DecisionInputTO;
+import com.decisiones.service.graphql.codegen.DecisionTO;
+import com.decisiones.service.graphql.codegen.UrgenciaTO;
 
-@Mapper(componentModel = "spring", unmappedTargetPolicy = ReportingPolicy.ERROR)
+@Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface DecisionMapper {
 
-    DecisionResponseDto toDto(Decision decision);
+    @Mapping(target = "categoria", expression = "java(toCategoriaTO(doc.getCategoria()))")
+    @Mapping(target = "urgencia", expression = "java(toUrgenciaTO(doc.getUrgencia()))")
+    DecisionTO toGraphQl(DecisionDocument doc);
 
-    List<DecisionResponseDto> toDtoList(List<Decision> decisions);
-
-    // ------------------------------------------------------------------
-    // DecisionRequestDto → Decision (semilla antes de que la IA decida)
-    //
-    // El DTO que llega de Kafka NO trae categoria/urgencia/probabilidad
-    // (esos los calcula Laya). Tampoco trae id ni fechaDecision.
-    // Por eso los ignoramos y dejamos que el engine los rellene.
-    //
-    // El 'texto' se pasa como segundo parámetro porque el engine
-    // trabaja con "titulo + descripcion" concatenados.
-    // ------------------------------------------------------------------
     @Mapping(target = "id", ignore = true)
-    @Mapping(target = "categoria", ignore = true)
-    @Mapping(target = "urgencia", ignore = true)
-    @Mapping(target = "probabilidad", ignore = true)
-    @Mapping(target = "fechaDecision", ignore = true)
-    @Mapping(target = "textoOriginal", source = "texto")
-    @Mapping(target = "ticketId", source = "dto.ticketId")
-    Decision toSeedEntity(DecisionRequestDto dto, String texto);
+    @Mapping(target = "categoria", expression = "java(toCategoriaValor(input.getCategoria()))")
+    @Mapping(target = "urgencia", expression = "java(toUrgenciaValor(input.getUrgencia()))")
+    DecisionDocument toDocument(DecisionInputTO input);
 
-    // ------------------------------------------------------------------
-    // Helpers de conversión de tipos (MapStruct los invoca solo)
-    // ------------------------------------------------------------------
-
-    /** LocalDateTime → String ISO-8601 (para DTOs que lo prefieran como texto). */
-    default String localDateTimeToString(LocalDateTime dateTime) {
-        return dateTime == null ? null : dateTime.format(DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+    // CategoriaTO → CategoriaTicket → String
+    default String toCategoriaValor(CategoriaTO to) {
+        return to == null ? null : CategoriaTicket.valueOf(to.name()).getValor();
     }
 
-    /**
-     * LocalDateTime → String (si el DTO lo recibe como String, se invoca
-     * automáticamente).
-     */
-    default LocalDateTime stringToLocalDateTime(String value) {
-        return value == null ? null : LocalDateTime.parse(value, DateTimeFormatter.ISO_LOCAL_DATE_TIME);
+    // UrgenciaTO → UrgenciaTicket → int
+    default Integer toUrgenciaValor(UrgenciaTO to) {
+        return to == null ? null : UrgenciaTicket.valueOf(to.name()).getValor();
+    }
+
+    // String persistido → CategoriaTicket → CategoriaTO
+    default CategoriaTO toCategoriaTO(String valor) {
+        CategoriaTicket domain = CategoriaTicket.desdeTexto(valor);
+        return domain == null ? null : CategoriaTO.valueOf(domain.name());
+    }
+
+    // Integer persistido → UrgenciaTicket → UrgenciaTO
+    default UrgenciaTO toUrgenciaTO(Integer valor) {
+        UrgenciaTicket domain = UrgenciaTicket.desdeValor(valor);
+        return domain == null ? null : UrgenciaTO.valueOf(domain.name());
     }
 }
