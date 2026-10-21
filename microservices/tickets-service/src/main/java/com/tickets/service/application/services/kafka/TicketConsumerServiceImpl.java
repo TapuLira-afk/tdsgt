@@ -1,10 +1,10 @@
 package com.tickets.service.application.services.kafka;
 
 import com.tickets.service.application.usecases.TicketConsumerService;
-import com.tickets.service.infraestructure.adapters.dto.in.KafkaResponseDto;
 import com.tickets.service.infraestructure.repository.ProcessedEventRepository;
 import com.tickets.service.model.ProcessedEvent;
-import com.tickets.service.model.valueObject.EventType;
+import com.trazabilidad.common.dto.KafkaResponseDto;
+import com.trazabilidad.common.enums.EventType;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

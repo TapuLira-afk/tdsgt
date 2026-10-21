@@ -5,13 +5,13 @@ import com.tickets.service.application.usecases.HistorialService;
 import com.tickets.service.application.usecases.TicketCodeFactory;
 import com.tickets.service.application.usecases.TicketService;
 import com.tickets.service.application.utils.KafkaEventFactory;
-import com.tickets.service.infraestructure.adapters.dto.in.KafkaResponseDto;
 import com.tickets.service.infraestructure.repository.OutboxEventRepository;
 import com.tickets.service.infraestructure.repository.TicketRepository;
 import com.tickets.service.model.OutboxEvent;
 import com.tickets.service.model.Ticket;
+import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EstadoTicket;
-import com.tickets.service.model.valueObject.EventType;
+import com.trazabilidad.common.enums.EventType;
 import com.tickets.service.model.valueObject.OutboxStatus;
 
 import jakarta.persistence.EntityNotFoundException;

@@ -1,10 +1,15 @@
 package com.decisiones.service.domain.model;
 
 import java.time.LocalDateTime;
+import java.util.UUID;
 
 import org.springframework.data.annotation.Id;
+import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
+
+import com.decisiones.service.graphql.codegen.CategoriaTO;
+import com.decisiones.service.graphql.codegen.EventTO;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -21,12 +26,19 @@ import lombok.Setter;
 public class DecisionDocument {
 
     @Id
-    private String id;
+    private UUID eventId;
+
+    private EventTO eventType;
+
+    private String occurredAt;
 
     @Indexed(unique = true)
     private Long ticketId;
 
-    private String categoria;
+    @Indexed(unique = true)
+    private String codigo;
+
+    private CategoriaTO categoria;
 
     private Integer urgencia;
 
@@ -34,6 +46,9 @@ public class DecisionDocument {
 
     private LocalDateTime fechaDecision;
 
-    private String textoOriginal;
+    private String contexto;
+
+    @Version 
+    private  Long version;
 
 }

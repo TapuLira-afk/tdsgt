@@ -16,14 +16,32 @@ enum Urgencia {
     NIVEL_5
 }
 
+enum Estado{
+    PENDIENTE
+    PROCESADO
+    ERROR
+    ELIMINADO
+}
+
+enum Event{
+    TICKET_CREADO
+    TICKET_CLASIFICADO
+    TICKET_PROCESADO
+    TICKET_ERROR
+    TICKET_ACTUALIZADO_MANUAL
+}
+
 type Decision {
     id: ID!
+    eventType: Event!
+    codigo: String!
     ticketId: Long!
     categoria: Categoria!
-    urgencia: Urgencia!              # ← typo corregido
-    probabilidad: Float!        # Float GraphQL → Double Java por defecto
+    urgencia: Urgencia!
+    probabilidad: Float!
     fechaDecision: DateTime!
-    textoOriginal: String!
+    contexto: String!
+    version: Long!
 }
 
 input DecisionInput {
@@ -32,7 +50,7 @@ input DecisionInput {
     urgencia: Urgencia!
     probabilidad: Float!
     fechaDecision: DateTime!
-    textoOriginal: String!
+    contexto: String!
 }
 
 type Probability {

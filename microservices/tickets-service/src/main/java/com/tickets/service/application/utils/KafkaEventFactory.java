@@ -2,9 +2,9 @@ package com.tickets.service.application.utils;
 
 import org.springframework.stereotype.Component;
 
-import com.tickets.service.infraestructure.adapters.dto.in.KafkaResponseDto;
 import com.tickets.service.model.Ticket;
-import com.tickets.service.model.valueObject.EventType;
+import com.trazabilidad.common.dto.KafkaResponseDto;
+import com.trazabilidad.common.enums.EventType;
 
 import java.time.Instant;
 import java.util.UUID;

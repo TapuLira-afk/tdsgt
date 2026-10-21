@@ -2,6 +2,7 @@ package com.decisiones.service.infrastructure.repository;
 
 import java.time.LocalDateTime;
 import java.util.Collection;
+import java.util.UUID;
 
 import org.springdoc.core.converters.models.Pageable;
 import org.springframework.data.mongodb.repository.ReactiveMongoRepository;
@@ -13,7 +14,7 @@ import reactor.core.publisher.Flux;
 import reactor.core.publisher.Mono;
 
 @Repository
-public interface DecisionRepository extends ReactiveMongoRepository<DecisionDocument, String> {
+public interface DecisionRepository extends ReactiveMongoRepository<DecisionDocument, UUID> {
 
     // ===== Búsqueda por ticket (único) =====
     Mono<DecisionDocument> findByTicketId(Long ticketId);

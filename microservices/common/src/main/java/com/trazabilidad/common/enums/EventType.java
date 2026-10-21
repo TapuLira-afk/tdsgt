@@ -1,4 +1,4 @@
-package com.tickets.service.model.valueObject;
+package com.trazabilidad.common.enums;
 
 import java.util.Locale;
 import java.util.Optional;

@@ -4,7 +4,7 @@ import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
 import com.tickets.service.application.usecases.TicketProducerService;
-import com.tickets.service.infraestructure.adapters.dto.in.KafkaResponseDto;
+import com.trazabilidad.common.dto.KafkaResponseDto;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;

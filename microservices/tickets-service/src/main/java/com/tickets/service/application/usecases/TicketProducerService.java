@@ -1,6 +1,6 @@
 package com.tickets.service.application.usecases;
 
-import com.tickets.service.infraestructure.adapters.dto.in.KafkaResponseDto;
+import com.trazabilidad.common.dto.KafkaResponseDto;
 
 public interface TicketProducerService {
     void sendTicketEvent(KafkaResponseDto event);
