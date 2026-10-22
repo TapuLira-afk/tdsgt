@@ -32,10 +32,11 @@ services:
       start_period: 30s
   
   decision_db:
-    image: mongo:8.3 
-    restart: unless-stopped   
+    image: mongo:8.3
+    restart: unless-stopped
     ports:
       - "27017:27017"
+    command: ["--replSet", "rs0", "--bind_ip_all"]   # ✅ clave
     environment:
       MONGO_INITDB_ROOT_USERNAME: tapulira
       MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/db_decision_password
@@ -47,6 +48,12 @@ services:
       - ./microservices/decisiones-service/src/main/resources/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
     networks:
       - microservice-network
+    healthcheck:
+      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })' || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 30s
 
   kafka:
     image: apache/kafka:4.2.2

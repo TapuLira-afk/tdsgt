@@ -3,75 +3,76 @@ package com.decisiones.service.infrastructure.adapter.mapper;
 import com.decisiones.service.domain.model.DecisionDocument;
 import com.decisiones.service.domain.valueobject.CategoriaTicket;
 import com.decisiones.service.domain.valueobject.UrgenciaTicket;
+
+import java.math.BigDecimal;
+import java.util.UUID;
+
 import org.mapstruct.Mapper;
 import org.mapstruct.Mapping;
 import org.mapstruct.MappingConstants;
 import org.mapstruct.ReportingPolicy;
 
 import com.decisiones.service.graphql.codegen.CategoriaTO;
-import com.decisiones.service.graphql.codegen.DecisionInputTO;
 import com.decisiones.service.graphql.codegen.DecisionTO;
-import com.decisiones.service.graphql.codegen.EstadoTO;
 import com.decisiones.service.graphql.codegen.EventTO;
 import com.decisiones.service.graphql.codegen.UrgenciaTO;
 import com.trazabilidad.common.dto.KafkaResponseDto;
-import com.trazabilidad.common.enums.EstadoTicket;
-import com.trazabilidad.common.enums.EventType;
+
+import org.mapstruct.Named;
 
 @Mapper(componentModel = MappingConstants.ComponentModel.SPRING, unmappedTargetPolicy = ReportingPolicy.ERROR)
 public interface DecisionMapper {
 
-    @Mapping(target = "categoria", expression = "java(toCategoriaTO(doc.getCategoria()))")
-    @Mapping(target = "urgencia", expression = "java(toUrgenciaTO(doc.getUrgencia()))")
+    // ===== SALIDA: DecisionDocument → DecisionTO (GraphQL) =====
+    @Mapping(target = "id", source = "eventId", qualifiedByName = "uuidToString")
+    @Mapping(target = "urgencia", source = "urgencia", qualifiedByName = "integerToUrgencia")
     DecisionTO toGraphQl(DecisionDocument doc);
 
-    @Mapping(target = "id", ignore = true)
-    @Mapping(target = "categoria", expression = "java(toCategoriaValor(input.getCategoria()))")
-    @Mapping(target = "urgencia", expression = "java(toUrgenciaValor(input.getUrgencia()))")
-    DecisionDocument toDocument(DecisionInputTO input);
-
+    // ===== ENTRADA: KafkaResponseDto → DecisionDocument =====
+    @Mapping(target = "categoria", source = "categoria", qualifiedByName = "stringToCategoria")
+    @Mapping(target = "eventType", source = "eventType", qualifiedByName = "stringToEvent")
+    @Mapping(target = "probabilidad", source = "probabilidad", qualifiedByName = "bigDecimalToDouble")
     @Mapping(target = "contexto", source = "tituloDescripcion")
+    @Mapping(target = "fechaDecision", ignore = true)
+    @Mapping(target = "version", ignore = true)
     DecisionDocument toDocumentEvent(KafkaResponseDto request);
 
-    // CategoriaTO → CategoriaTicket → String
-    default String toCategoriaValor(CategoriaTO to) {
-        return to == null ? null : CategoriaTicket.valueOf(to.name()).getValor();
+    // ===== Conversiones (una por tipo, sin duplicados) =====
+
+    @Named("uuidToString")
+    default String uuidToString(UUID uuid) {
+        return uuid == null ? null : uuid.toString();
     }
 
-    // UrgenciaTO → UrgenciaTicket → int
-    default Integer toUrgenciaValor(UrgenciaTO to) {
-        return to == null ? null : UrgenciaTicket.valueOf(to.name()).getValor();
-    }
-
-    // String persistido → CategoriaTicket → CategoriaTO
-    default CategoriaTO toCategoriaTO(String valor) {
+    @Named("stringToCategoria")
+    default CategoriaTO stringToCategoria(String valor) {
+        if (valor == null || valor.isBlank())
+            return null;
         CategoriaTicket domain = CategoriaTicket.desdeTexto(valor);
         return domain == null ? null : CategoriaTO.valueOf(domain.name());
     }
 
-    // Integer persistido → UrgenciaTicket → UrgenciaTO
-    default UrgenciaTO toUrgenciaTO(Integer valor) {
+    @Named("integerToUrgencia")
+    default UrgenciaTO integerToUrgencia(Integer valor) {
+        if (valor == null)
+            return null;
         UrgenciaTicket domain = UrgenciaTicket.desdeValor(valor);
         return domain == null ? null : UrgenciaTO.valueOf(domain.name());
     }
 
-    default EventTO toEventTO(String valor) {
-        EventType domain = EventType.valueOf(valor);
-        return domain == null ? null : EventTO.valueOf(domain.name());
+    @Named("stringToEvent")
+    default EventTO stringToEvent(String valor) {
+        if (valor == null || valor.isBlank())
+            return null;
+        try {
+            return EventTO.valueOf(valor.trim().toUpperCase());
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
     }
 
-    default String toEventValor(EventTO to) {
-        return to == null ? null : EventType.valueOf(to.name()).name();
+    @Named("bigDecimalToDouble")
+    default Double bigDecimalToDouble(BigDecimal valor) {
+        return valor == null ? null : valor.doubleValue();
     }
-
-    default EstadoTO toEstadoTO(String valor) {
-        EstadoTicket domain = EstadoTicket.valueOf(valor);
-        return domain == null ? null : EstadoTO.valueOf(domain.name());
-    }
-
-    default String toEstadoValor(EstadoTO to) {
-        return to == null ? null : EstadoTicket.valueOf(to.name()).name();
-    }
-
-
 }

@@ -10,7 +10,7 @@ public class KafkaTopicsConfig {
 
     @Bean
     public NewTopic decisionesEventsTopic() {
-        return TopicBuilder.name("decisiones.events")
+        return TopicBuilder.name("decision.events")
                 .partitions(3)
                 .replicas(1)
                 .build();

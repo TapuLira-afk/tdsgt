@@ -31,6 +31,12 @@ enum Event{
     TICKET_ACTUALIZADO_MANUAL
 }
 
+enum OutboxStatus {
+    PENDING
+    PUBLISHED
+    FAILED
+}
+
 type Decision {
     id: ID!
     eventType: Event!
@@ -42,15 +48,6 @@ type Decision {
     fechaDecision: DateTime!
     contexto: String!
     version: Long!
-}
-
-input DecisionInput {
-    ticketId: Long!
-    categoria: Categoria!
-    urgencia: Urgencia!
-    probabilidad: Float!
-    fechaDecision: DateTime!
-    contexto: String!
 }
 
 type Probability {
