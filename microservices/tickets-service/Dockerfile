@@ -1,17 +1,19 @@
+# syntax=docker/dockerfile:1.7
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /app
 
 COPY microservices/pom.xml .
-COPY microservices/common          ./common
-COPY microservices/tickets-service ./tickets-service
+COPY microservices/common             ./common
+COPY microservices/eureka-server      ./eureka-server
+COPY microservices/tickets-service    ./tickets-service
+COPY microservices/decisiones-service ./decisiones-service
 
-RUN mvn -B -pl tickets-service -am clean package -DskipTests
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -pl tickets-service -am clean package -DskipTests
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app
-
 COPY --from=build /app/tickets-service/target/app.jar app.jar
-
 EXPOSE 8081
 COPY microservices/tickets-service/entrypoint.sh entrypoint.sh
 RUN chmod +x entrypoint.sh

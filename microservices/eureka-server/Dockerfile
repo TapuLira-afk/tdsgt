@@ -1,20 +1,18 @@
-# ===== Build =====
+# syntax=docker/dockerfile:1.7
 FROM maven:3.9-eclipse-temurin-25 AS build
 WORKDIR /app
 
-# Copia el POM padre desde microservices/ a la raíz del workdir
 COPY microservices/pom.xml .
+COPY microservices/common             ./common
+COPY microservices/eureka-server      ./eureka-server
+COPY microservices/tickets-service    ./tickets-service
+COPY microservices/decisiones-service ./decisiones-service
 
-# Copia el módulo con el MISMO nombre con el que el POM padre lo declara
-COPY microservices/eureka-server ./eureka-server
+RUN --mount=type=cache,target=/root/.m2 \
+    mvn -B -pl eureka-server -am clean package -DskipTests
 
-RUN mvn -B -pl eureka-server -am clean package -DskipTests
-
-# ===== Runtime =====
 FROM eclipse-temurin:25-jre
 WORKDIR /app
-
 COPY --from=build /app/eureka-server/target/app.jar app.jar
-
 EXPOSE 8761
 ENTRYPOINT ["java","-jar","app.jar"]
