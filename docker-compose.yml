@@ -1,8 +1,8 @@
 services:
   eureka-server:
     build:
-      context: ./microservices/eureka-server
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: microservices/eureka-server/Dockerfile
     ports:
       - "8761:8761"
     networks:
@@ -103,8 +103,8 @@ services:
 
   tickets-service:
     build:
-      context: ./microservices/tickets-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: microservices/tickets-service/Dockerfile
     ports:
       - "8081:8081"
     environment:
@@ -127,8 +127,8 @@ services:
 
   decisiones-service:
     build:
-      context: ./microservices/decisiones-service
-      dockerfile: Dockerfile
+      context: .
+      dockerfile: microservices/decisiones-service/Dockerfile
     ports:
       - "8082:8082"
     environment:
