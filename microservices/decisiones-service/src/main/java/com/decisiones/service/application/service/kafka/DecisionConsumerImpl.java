@@ -27,13 +27,22 @@ public class DecisionConsumerImpl implements DecisionConsumer {
     private final LayaDecisionService laya;
     private final DecisionRepository repository;
 
-    @KafkaListener(topics = "${kafka.topics.decision-events:decision.events}", groupId = GROUP, containerFactory = "kafkaListenerContainerFactory")
+    @KafkaListener(topics = "${kafka.topics.ticket-events:tickets.events}", groupId = GROUP, containerFactory = "kafkaListenerContainerFactory")
     @Transactional
     public void onEvent(KafkaResponseDto event, Acknowledgment ack) {
-        log.info("📥 Recibido evento {} (eventId={}, ticket={})",
-                event.eventType(), event.eventId(), event.ticketId());
 
-        // Idempotencia: si ya lo procesamos, no hacemos nada
+        // 🔒 FILTRO CRÍTICO: solo procesar tickets nuevos.
+        // Si no filtramos, decisiones-service consumiría sus propios
+        // TICKET_CLASIFICADO/PROCESADO y entraría en bucle infinito.
+        if (!"TICKET_CREADO".equalsIgnoreCase(event.eventType())) {
+            ack.acknowledge();
+            return;
+        }
+
+        log.info("📥 Recibido TICKET_CREADO (eventId={}, ticket={})",
+                event.eventId(), event.ticketId());
+
+        // Idempotencia
         if (repository.existsById(event.eventId()).block()) {
             log.warn("⚠️ Evento {} ya procesado, ignorando", event.eventId());
             ack.acknowledge();
@@ -41,37 +50,38 @@ public class DecisionConsumerImpl implements DecisionConsumer {
         }
 
         try {
-            // 1. Llamar a Laya (Mono) y bloquear hasta tener el documento
+            // 1. Llamar a Laya
             DecisionDocument document = laya
                     .decidir(event.ticketId(), event.tituloDescripcion())
                     .block();
 
             if (document == null) {
                 log.error("❌ Laya devolvió null para ticket={}", event.ticketId());
-                ack.acknowledge(); // o no ackear según tu política
+                ack.acknowledge();
                 return;
             }
 
-            // 2. Completar los campos que faltan
+            // 2. Completar campos
             document.setEventId(event.eventId());
             document.setEventType(EventTO.valueOf(event.eventType()));
             document.setOccurredAt(event.occurredAt());
             document.setCodigo(event.codigo());
             document.setFechaDecision(LocalDateTime.now());
 
-            // 3. Persistir (bloqueante, porque @Transactional lo requiere)
-            DecisionDocument saved = repository.save(document).block();
+            // 3. Persistir
+            repository.save(document).block();
             log.info("✅ Decisión guardada para ticket={} (eventId={})",
                     event.ticketId(), event.eventId());
 
-            // 4. Acknowledge SOLO tras el save exitoso
+            // 4. Encolar evento de salida en el outbox (topic = tickets.events)
+            // Esto lo hará el servicio que persiste la decisión. Ver punto 5.
+
             ack.acknowledge();
 
         } catch (Exception e) {
             log.error("❌ Error procesando evento {} para ticket={}",
                     event.eventId(), event.ticketId(), e);
             // No ackear → Kafka reentrega
-            // (o ackear si tienes dead-letter queue, según tu política)
         }
     }
 }

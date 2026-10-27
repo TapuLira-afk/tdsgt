@@ -36,25 +36,38 @@ services:
     restart: unless-stopped
     ports:
       - "27017:27017"
-    command: ["--replSet", "rs0", "--bind_ip_all"]   # ✅ clave
+    command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
+    entrypoint: ["/mongo-entrypoint.sh"]
     environment:
       MONGO_INITDB_ROOT_USERNAME: tapulira
       MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/db_decision_password
       MONGO_INITDB_DATABASE: decision_db
     secrets:
       - db_decision_password
+      - mongo_keyfile
     volumes:
       - mongodb_data:/data/db
       - ./microservices/decisiones-service/src/main/resources/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
+      - ./mongo-entrypoint.sh:/mongo-entrypoint.sh:ro
     networks:
       - microservice-network
     healthcheck:
-      test: ["CMD-SHELL", "mongosh --quiet --eval 'db.adminCommand({ ping: 1 })' || exit 1"]
+      # Healthcheck que también inicializa el Replica Set
+      test: >
+        mongosh --quiet --eval "
+          try {
+            rs.status().ok
+          } catch (e) {
+            rs.initiate({
+              _id: 'rs0',
+              members: [{ _id: 0, host: 'decision_db:27017' }]
+            }).ok
+          }
+        "
       interval: 10s
       timeout: 5s
-      retries: 5
+      retries: 10  # Aumentamos los reintentos para dar tiempo a la inicialización
       start_period: 30s
-
   kafka:
     image: apache/kafka:4.2.2
     container_name: kafka
@@ -108,6 +121,9 @@ services:
     ports:
       - "8081:8081"
     environment:
+      SPRING_APPLICATION_NAME: tickets-service
+      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka/
+      JAVA_TOOL_OPTIONS: "-Xms512m -Xmx2g"
       SPRING_DATASOURCE_URL: jdbc:postgresql://tickets_bd:5432/tickets_bd
       SPRING_DATASOURCE_USERNAME: tapulira
       SPRING_DATASOURCE_PASSWORD_FILE: /run/secrets/db_tickets_password
@@ -132,23 +148,33 @@ services:
     ports:
       - "8082:8082"
     environment:
+      JAVA_TOOL_OPTIONS: "-Xms512m -Xmx2g -Djdk.httpclient.HttpClient.log=errors,requests"
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/"
-      SPRING_DATA_MONGODB_URI: "mongodb://tapulira:$${db_decision_password}@decision_db:27017/decision_db?authSource=admin"
+      SPRING_DATA_MONGODB_URI: "mongodb://tapulira:$${db_decision_password}@decision_db:27017/decision_db?authSource=admin&directConnection=true"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      LAYA_BASE_URL: http://laya:8765
+      LAYA_BASEURL: "http://laya:8765"
+      LAYA_PRELOAD_ENABLED: "false"
+      LAYA_MODE: "client"
+      SPRING_AUTOCONFIGURE_EXCLUDE: "io.github.apscot.laya.spring.LayaAutoConfiguration"
     depends_on:
       kafka:
         condition: service_healthy
       eureka-server:
         condition: service_started
       decision_db:
-        condition: service_started
+        condition: service_healthy
       laya:
         condition: service_healthy
     secrets:
       - db_decision_password
     networks:
       - microservice-network
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf -X POST http://localhost:8082/graphql -H 'Content-Type: application/json' -d '{\"query\":\"{__typename}\"}' || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 60s
 
 # Secrets
 secrets:
@@ -156,7 +182,8 @@ secrets:
     file: ./secrets/db_tickets_password.txt
   db_decision_password:
     file: ./secrets/db_decision_password.txt
-
+  mongo_keyfile:
+      file: ./secrets/mongo-keyfile
 volumes:
   pgdata:
   mongodb_data:

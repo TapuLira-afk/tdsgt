@@ -1,10 +1,9 @@
 package com.decisiones.service.application.utils;
 
-import java.util.Arrays;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.stream.Collectors;
 
 import org.springframework.stereotype.Component;
 
@@ -14,20 +13,23 @@ import com.decisiones.service.domain.valueobject.UrgenciaTicket;
 @Component
 public class LayaQuestionFactory {
 
-    /** Categorías -> descripción, generado desde el enum (orden natural). */
-    private static final Map<String, String> CATEGORIAS_CRITERIA = Arrays.stream(CategoriaTicket.values())
-            .collect(Collectors.toMap(
-                    CategoriaTicket::getValor,
-                    CategoriaTicket::getDescripcion,
-                    (a, b) -> a,
-                    LinkedHashMap::new));
+    private static final Map<String, String> CATEGORIAS_CRITERIA;
 
-    /**
-     * Niveles de urgencia ordenados de menor a mayor (índice 0 = menor urgencia).
-     */
-    private static final List<String> URGENCIA_CRITERIA = Arrays.stream(UrgenciaTicket.values())
+    static {
+        Map<String, String> tmp = new LinkedHashMap<>();
+        for (CategoriaTicket c : CategoriaTicket.values()) {
+            String prev = tmp.put(c.name(), c.getDescripcion());
+            if (prev != null) {
+                throw new IllegalStateException(
+                        "CategoriaTicket con name() duplicado: " + c.name());
+            }
+        }
+        CATEGORIAS_CRITERIA = Collections.unmodifiableMap(tmp);
+    }
+
+    private static final List<String> URGENCIA_CRITERIA = List.copyOf(java.util.Arrays.stream(UrgenciaTicket.values())
             .map(UrgenciaTicket::getDescripcion)
-            .toList();
+            .toList());
 
     public Map<String, Object> construir() {
         Map<String, Object> questions = new LinkedHashMap<>();

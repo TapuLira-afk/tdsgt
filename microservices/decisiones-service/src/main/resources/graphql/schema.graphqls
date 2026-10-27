@@ -63,7 +63,3 @@ type LayaAnswer {
     probabilities: [Probability]
     confidence: Float!
 }
-
-type Query {
-    analizar(texto: String!): [LayaAnswer]
-}

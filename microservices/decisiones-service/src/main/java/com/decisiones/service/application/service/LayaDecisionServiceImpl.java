@@ -26,6 +26,7 @@ import reactor.netty.http.client.HttpClient;
 import java.time.Duration;
 import java.time.LocalDateTime;
 import java.util.Map;
+import java.util.concurrent.StructuredTaskScope.TimeoutException;
 
 @Service
 public class LayaDecisionServiceImpl implements LayaDecisionService {
@@ -42,9 +43,12 @@ public class LayaDecisionServiceImpl implements LayaDecisionService {
     public LayaDecisionServiceImpl(
             LayaQuestionFactory questionFactory,
             WebClient.Builder webClientBuilder,
-            @Value("${laya.base-url:http://localhost:8082}") String baseUrl) {
+            @Value("${laya.base-url:http://laya:8765}") String baseUrl) {
 
         this.questionFactory = questionFactory;
+
+        // Log de verificación: en el arranque verás a qué URL apunta realmente
+        log.info("LayaDecisionService inicializado con base-url = {}", baseUrl);
 
         HttpClient httpClient = HttpClient.create()
                 .responseTimeout(Duration.ofMinutes(2))
@@ -140,9 +144,19 @@ public class LayaDecisionServiceImpl implements LayaDecisionService {
                 .build();
     }
 
+    /**
+     * Solo se reintentan errores transitorios:
+     *  - 5xx del servidor (Laya caído, timeout interno, etc.)
+     *  - Fallos de conexión (DNS, connect refused, etc.)
+     *  - Timeouts de lectura/escritura
+     *
+     * NO se reintentan 4xx: son deterministas (payload mal, endpoint mal, auth).
+     */
     private boolean esErrorReintentable(Throwable t) {
-        return t instanceof WebClientResponseException
-                || t instanceof WebClientRequestException
-                || t instanceof java.util.concurrent.TimeoutException;
+        if (t instanceof WebClientResponseException wcre) {
+            return wcre.getStatusCode().is5xxServerError();
+        }
+        return t instanceof WebClientRequestException
+                || t instanceof TimeoutException;
     }
 }

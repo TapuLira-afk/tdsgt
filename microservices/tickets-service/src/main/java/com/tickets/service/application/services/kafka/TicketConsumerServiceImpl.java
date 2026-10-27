@@ -16,6 +16,8 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
 
 @Slf4j
 @Service
@@ -26,14 +28,33 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
 
     private final ProcessedEventRepository processedRepo;
 
-    @KafkaListener(topics = "${kafka.topics.ticket-events:tickets.events}", groupId = GROUP, containerFactory = "kafkaListenerContainerFactory")
+    /** Eventos que este consumidor procesa. TICKET_CREADO se excluye a propósito:
+     *  lo produce el propio tickets-service y no debe notificarse a sí mismo. */
+    private static final Set<EventType> EVENTOS_DE_VUELTA = EnumSet.of(
+            EventType.TICKET_CLASIFICADO,
+            EventType.TICKET_PROCESADO,
+            EventType.TICKET_ERROR,
+            EventType.TICKET_ACTUALIZADO_MANUAL);
+
+    @KafkaListener(
+            topics = "${kafka.topics.ticket-events:tickets.events}",
+            groupId = GROUP,
+            containerFactory = "kafkaListenerContainerFactory")
     @Transactional
     public void onEvent(KafkaResponseDto event, Acknowledgment ack) {
+
+        // 1. Parsear y filtrar: solo eventos "de vuelta"
+        EventType tipo = parsearEventType(event.eventType());
+        if (tipo == null || !EVENTOS_DE_VUELTA.contains(tipo)) {
+            // Se ackea para no bloquear el offset; no es un error, es ruido
+            ack.acknowledge();
+            return;
+        }
 
         log.info("📥 Recibido evento {} (eventId={}, ticket={})",
                 event.eventType(), event.eventId(), event.ticketId());
 
-        // 1. IDEMPOTENCIA ATÓMICA: insertar el marcador ANTES de la lógica.
+        // 2. IDEMPOTENCIA ATÓMICA: insertar el marcador ANTES de la lógica.
         // saveAndFlush → el INSERT se ejecuta AHORA (no al commit).
         // Si ya existe, el unique constraint lanza DataIntegrityViolationException.
         try {
@@ -49,23 +70,14 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
             return;
         }
 
-        // 2. Enrutar por tipo (parser null-safe)
-        EventType tipo = parsearEventType(event.eventType());
-        if (tipo == null) {
-            log.warn("⚠️  Tipo de evento desconocido: {}. Se marca como procesado.",
-                    event.eventType());
-            ack.acknowledge();
-            return;
-        }
-
         // 3. Lógica de negocio
         try {
             switch (tipo) {
-                case TICKET_CREADO -> notificarCreacion(event);
                 case TICKET_CLASIFICADO -> notificarClasificacion(event);
                 case TICKET_PROCESADO -> notificarProcesado(event);
                 case TICKET_ERROR -> alertarError(event);
                 case TICKET_ACTUALIZADO_MANUAL -> notificarCambioManual(event);
+                default -> log.warn("⚠️  Tipo no manejado: {}", tipo);
             }
 
             // 4. Acknowledge (commit del offset)
@@ -91,11 +103,6 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
     }
 
     // ---------- Lógica de negocio (simulada por ahora) ----------
-
-    private void notificarCreacion(KafkaResponseDto event) {
-        log.info("📧 [NOTIFICACIÓN] Ticket {} creado: '{}'",
-                event.codigo(), event.tituloDescripcion());
-    }
 
     private void notificarClasificacion(KafkaResponseDto event) {
         log.info("🏷️  [NOTIFICACIÓN] Ticket {} clasificado como {} (urgencia {})",

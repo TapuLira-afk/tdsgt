@@ -40,7 +40,7 @@ public interface DecisionRepository extends ReactiveMongoRepository<DecisionDocu
     Flux<DecisionDocument> findByTicketIdIn(Collection<Long> ticketIds);
 
     // ===== Búsqueda de texto (case-insensitive) =====
-    Flux<DecisionDocument> findByTextoOriginalContainingIgnoreCase(String texto);
+    Flux<DecisionDocument> findByContextoContainingIgnoreCase(String texto);
 
     // ===== Últimas N decisiones =====
     Flux<DecisionDocument> findTop10ByOrderByFechaDecisionDesc();

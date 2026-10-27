@@ -12,6 +12,7 @@ import com.decisiones.service.infrastructure.repository.DecisionRepository;
 import com.decisiones.service.infrastructure.repository.OutboxRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
+import com.trazabilidad.common.dto.KafkaResponseDto;
 
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
@@ -24,26 +25,36 @@ public class DecisionServiceImpl {
     private final OutboxRepository outboxRepository;
     private final ObjectMapper objectMapper;
 
-    @Transactional // reactivo: usa ReactiveMongoTransactionManager
-    public Mono<DecisionDocument> crearDecision(DecisionDocument decision) {
-        return decisionRepository.save(decision)
-                .flatMap(saved -> {
-                    OutboxEvent event = OutboxEvent.builder()
-                            .aggregateId(saved.getEventId().toString())
-                            .topic("decision.events")
-                            .payload(serializar(saved))
-                            .status(OutboxStatusTO.PENDING)
-                            .createdAt(Instant.now())
-                            .build();
-                    return outboxRepository.save(event).thenReturn(saved);
-                });
-    }
+@Transactional
+public Mono<DecisionDocument> crearDecision(DecisionDocument decision) {
+    return decisionRepository.save(decision)
+            .flatMap(saved -> {
+                KafkaResponseDto payload = KafkaResponseDto.builder()
+                        .eventId(saved.getEventId())
+                        .eventType("TICKET_CLASIFICADO")
+                        .ticketId(saved.getTicketId())
+                        .codigo(saved.getCodigo())
+                        .categoria(saved.getCategoria() != null ? saved.getCategoria().name() : null)
+                        .urgencia(saved.getUrgencia())
+                        .occurredAt(saved.getOccurredAt())
+                        .build();
 
-    private String serializar(DecisionDocument doc) {
-        try {
-            return objectMapper.writeValueAsString(doc);
-        } catch (JsonProcessingException e) {
-            throw new IllegalStateException(e);
-        }
+                OutboxEvent event = OutboxEvent.builder()
+                        .aggregateId(saved.getEventId().toString())
+                        .topic("tickets.events")
+                        .payload(serializar(payload))       // 👈 ahora recibe el DTO
+                        .status(OutboxStatusTO.PENDING)
+                        .createdAt(Instant.now())
+                        .build();
+                return outboxRepository.save(event).thenReturn(saved);
+            });
+}
+
+private String serializar(Object payload) {
+    try {
+        return objectMapper.writeValueAsString(payload);
+    } catch (JsonProcessingException e) {
+        throw new IllegalStateException("No se pudo serializar el payload del outbox", e);
     }
+}
 }

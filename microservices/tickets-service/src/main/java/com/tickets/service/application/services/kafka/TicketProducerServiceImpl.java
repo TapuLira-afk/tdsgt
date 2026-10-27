@@ -1,5 +1,6 @@
 package com.tickets.service.application.services.kafka;
 
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.kafka.core.KafkaTemplate;
 import org.springframework.stereotype.Service;
 
@@ -14,14 +15,14 @@ import lombok.extern.slf4j.Slf4j;
 @RequiredArgsConstructor
 public class TicketProducerServiceImpl implements TicketProducerService {
 
-    private static final String TOPIC = "tickets.service";
+    @Value("${kafka.topics.ticket-events:tickets.events}")
+    private String topic;
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
 
     @Override
     public void sendTicketEvent(KafkaResponseDto event) {
-        String key = String.valueOf(event.ticketId());
-        send(key, event);
+        send(String.valueOf(event.ticketId()), event);
     }
 
     @Override
@@ -30,7 +31,7 @@ public class TicketProducerServiceImpl implements TicketProducerService {
     }
 
     private void send(String key, Object payload) {
-        kafkaTemplate.send(TOPIC, key, payload)
+        kafkaTemplate.send(topic, key, payload)
                 .whenComplete((result, ex) -> {
                     if (ex != null) {
                         log.error("Error enviando a Kafka key={}: {}", key, ex.getMessage());

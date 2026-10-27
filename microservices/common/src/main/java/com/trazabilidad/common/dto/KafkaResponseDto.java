@@ -5,6 +5,8 @@ import java.util.UUID;
 
 import com.trazabilidad.common.enums.EstadoTicket;
 
+import lombok.Builder;
+@Builder 
 public record KafkaResponseDto(
                 UUID eventId, 
                 String eventType, 
