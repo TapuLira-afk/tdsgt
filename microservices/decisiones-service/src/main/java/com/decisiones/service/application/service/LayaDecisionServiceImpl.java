@@ -47,7 +47,6 @@ public class LayaDecisionServiceImpl implements LayaDecisionService {
 
         this.questionFactory = questionFactory;
 
-        // Log de verificación: en el arranque verás a qué URL apunta realmente
         log.info("LayaDecisionService inicializado con base-url = {}", baseUrl);
 
         HttpClient httpClient = HttpClient.create()
@@ -144,14 +143,6 @@ public class LayaDecisionServiceImpl implements LayaDecisionService {
                 .build();
     }
 
-    /**
-     * Solo se reintentan errores transitorios:
-     *  - 5xx del servidor (Laya caído, timeout interno, etc.)
-     *  - Fallos de conexión (DNS, connect refused, etc.)
-     *  - Timeouts de lectura/escritura
-     *
-     * NO se reintentan 4xx: son deterministas (payload mal, endpoint mal, auth).
-     */
     private boolean esErrorReintentable(Throwable t) {
         if (t instanceof WebClientResponseException wcre) {
             return wcre.getStatusCode().is5xxServerError();
