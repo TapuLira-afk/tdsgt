@@ -1,3 +1,4 @@
-com/trazabilidad/common/dto/KafkaResponseDto.class
 com/trazabilidad/common/enums/EstadoTicket.class
 com/trazabilidad/common/enums/EventType.class
+com/trazabilidad/common/dto/KafkaResponseDto$KafkaResponseDtoBuilder.class
+com/trazabilidad/common/dto/KafkaResponseDto.class

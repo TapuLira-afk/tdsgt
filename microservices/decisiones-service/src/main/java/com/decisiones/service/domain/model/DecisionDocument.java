@@ -8,8 +8,9 @@ import org.springframework.data.annotation.Version;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
-import com.decisiones.service.graphql.codegen.CategoriaTO;
-import com.decisiones.service.graphql.codegen.EventTO;
+import com.decisiones.service.domain.valueobject.CategoriaTicket;
+import com.decisiones.service.domain.valueobject.UrgenciaTicket;
+import com.trazabilidad.common.enums.EventType;
 
 import lombok.AllArgsConstructor;
 import lombok.Builder;
@@ -17,7 +18,14 @@ import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
 
-@Document(collection = "decisiones")
+/**
+ * Entidad de dominio que representa una decisión tomada por el motor Laya
+ * sobre un ticket.
+ *
+ * <p>No depende de ningún framework de GraphQL: los tipos generados
+ * (los {@code *TO}) se usan únicamente en la capa de infraestructura.</p>
+ */
+@Document("decisiones")
 @Getter
 @Setter
 @Builder
@@ -25,30 +33,39 @@ import lombok.Setter;
 @AllArgsConstructor
 public class DecisionDocument {
 
+    /** Identificador del evento que originó la decisión (también es el {@code _id}). */
     @Id
     private UUID eventId;
 
-    private EventTO eventType;
+    /** Tipo de evento que generó la decisión. */
+    private EventType eventType;
 
+    /** Marca temporal ISO-8601 del evento original. */
     private String occurredAt;
 
-    @Indexed(unique = true)
+    /** Ticket sobre el que se tomó la decisión. */
+    @Indexed
     private Long ticketId;
 
-    @Indexed(unique = true)
+    /** Código legible del ticket (TCK-2026-000001). */
+    @Indexed
     private String codigo;
 
-    private CategoriaTO categoria;
+    /** Categoría asignada por el modelo. */
+    private CategoriaTicket categoria;
 
-    private Integer urgencia;
+    /** Urgencia asignada por el modelo. */
+    private UrgenciaTicket urgencia;
 
+    /** Confianza de la clasificación (0..1). */
     private Double probabilidad;
 
+    /** Momento en el que se tomó la decisión. */
     private LocalDateTime fechaDecision;
 
+    /** Texto analizado (título + descripción del ticket). */
     private String contexto;
 
-    @Version 
-    private  Long version;
-
+    @Version
+    private Long version;
 }

@@ -1,5 +1,11 @@
 package com.tickets.service.application.services;
 
+import java.time.Instant;
+import java.util.List;
+import java.util.Optional;
+
+import org.springframework.stereotype.Service;
+
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.tickets.service.application.usecases.HistorialService;
 import com.tickets.service.application.usecases.TicketCodeFactory;
@@ -9,21 +15,15 @@ import com.tickets.service.infraestructure.repository.OutboxEventRepository;
 import com.tickets.service.infraestructure.repository.TicketRepository;
 import com.tickets.service.model.OutboxEvent;
 import com.tickets.service.model.Ticket;
+import com.tickets.service.model.valueObject.OutboxStatus;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EstadoTicket;
 import com.trazabilidad.common.enums.EventType;
-import com.tickets.service.model.valueObject.OutboxStatus;
 
 import jakarta.persistence.EntityNotFoundException;
 import jakarta.transaction.Transactional;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-
-import org.springframework.stereotype.Service;
-
-import java.time.Instant;
-import java.util.List;
-import java.util.Optional;
 
 @Slf4j
 @Service("ticketService")
@@ -44,13 +44,13 @@ public class TicketServiceImpl implements TicketService {
                 .codigo(codeFactory.generarCodigo())
                 .titulo(request.getTitulo())
                 .descripcion(request.getDescripcion())
+                .urgencia(request.getUrgencia())
                 .estado(EstadoTicket.PENDIENTE)
                 .build();
 
         ticket = ticketRepository.save(ticket);
 
         historialService.registrarCreacion(ticket.getId());
-
         enviarEvento(ticket, EventType.TICKET_CREADO);
 
         return ticket;
@@ -66,22 +66,23 @@ public class TicketServiceImpl implements TicketService {
     @Transactional
     public Ticket actualizarTicket(Ticket ticket) {
         if (ticket.getId() == null) {
-            throw new IllegalArgumentException("The ticket id cannot be null");
+            throw new IllegalArgumentException("El id del ticket no puede ser null");
         }
 
         Ticket existing = ticketRepository.findActivoById(ticket.getId())
-                .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Ticket " + ticket.getId() + " no encontrado"));
 
         existing.setTitulo(ticket.getTitulo());
         existing.setDescripcion(ticket.getDescripcion());
         existing.setUrgencia(ticket.getUrgencia());
         existing.setFechaActualizacion(Instant.now());
 
+        Ticket guardado = ticketRepository.save(existing);
+
         historialService.registrarCambioManual(ticket.getId(), null);
+        enviarEvento(guardado, EventType.TICKET_ACTUALIZADO_MANUAL);
 
-        enviarEvento(existing, EventType.TICKET_ACTUALIZADO_MANUAL);
-
-        return ticketRepository.save(existing);
+        return guardado;
     }
 
     @Override
@@ -94,10 +95,10 @@ public class TicketServiceImpl implements TicketService {
     @Transactional
     public void deleteTicket(Long id, String usuario) {
         Ticket existing = ticketRepository.findByIdIncludingDeleted(id)
-                .orElseThrow(() -> new EntityNotFoundException("Ticket not found"));
+                .orElseThrow(() -> new EntityNotFoundException("Ticket " + id + " no encontrado"));
 
         if (existing.isEliminado()) {
-            log.debug("Ticket {} ya estaba eliminado, se ignora", id);
+            log.debug("El ticket {} ya estaba eliminado, se ignora", id);
             return;
         }
 
@@ -107,9 +108,32 @@ public class TicketServiceImpl implements TicketService {
         log.info("Ticket {} eliminado por {}", id, usuario);
     }
 
+    @Override
+    @Transactional
+    public Ticket aplicarDecision(Long ticketId, String categoria, Integer urgencia, java.math.BigDecimal probabilidad,
+            String decisionId) {
+        Ticket ticket = ticketRepository.findActivoById(ticketId)
+                .orElseThrow(() -> new EntityNotFoundException("Ticket " + ticketId + " no encontrado"));
+
+        String categoriaAnterior = ticket.getCategoria();
+        Integer urgenciaAnterior = ticket.getUrgencia();
+
+        // El contrato Kafka transporta la categoría como valor; se normaliza al
+        // nombre del enum para que la API REST sea consistente (SOPORTE, VENTAS, ...).
+        String categoriaNormalizada = categoria == null ? null : categoria.trim().toUpperCase(java.util.Locale.ROOT);
+
+        ticket.clasificar(categoriaNormalizada, urgencia, probabilidad, decisionId);
+        ticket.marcarProcesado();
+
+        Ticket guardado = ticketRepository.save(ticket);
+        historialService.registrarClasificacion(ticketId, categoriaAnterior, urgenciaAnterior);
+
+        return guardado;
+    }
+
     /**
-     * Envía el evento a Kafka de forma tolerante a fallos.
-     * Si falla, NO rompe la transacción: el ticket se guarda igualmente.
+     * Persiste el evento en el outbox. Si falla la serialización se rompe la
+     * transacción: es preferible no crear el ticket a crearlo sin evento.
      */
     private void enviarEvento(Ticket ticket, EventType tipo) {
         try {
@@ -127,7 +151,7 @@ public class TicketServiceImpl implements TicketService {
 
             outboxRepository.save(outbox);
         } catch (Exception e) {
-            throw new IllegalStateException("Error serializando evento", e);
+            throw new IllegalStateException("Error serializando el evento " + tipo, e);
         }
     }
 }

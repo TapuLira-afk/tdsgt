@@ -4,12 +4,9 @@ db = db.getSiblingDB('decision_db');
 // Colección explícita
 db.createCollection('decisiones');
 
-// Índices
-db.decisiones.createIndex(
-    { ticketId: 1 },
-    { unique: true, name: 'idx_ticket_id_unique' }
-);
-
+// Índices. OJO: los de ticketId y codigo los crea Spring (@Indexed); si se
+// declaran aquí con otro nombre, auto-index-creation falla al arrancar con
+// IndexOptionsConflict ('Index already exists with a different name').
 db.decisiones.createIndex(
     { fechaDecision: -1 },
     { name: 'idx_fecha_decision' }
@@ -20,14 +17,7 @@ db.decisiones.createIndex(
     { name: 'idx_categoria_urgencia' }
 );
 
-// Documento de ejemplo — alineado con DecisionDocument
-db.decisiones.insertOne({
-    ticketId: NumberLong("9999"),
-    categoria: 'SOPORTE',           // ✅ enum name, no lowercase
-    urgencia: 3,
-    probabilidad: 0.95,
-    fechaDecision: new Date(),
-    contexto: 'Ticket de prueba de inicialización'   // ✅ campo correcto
-});
-
+// Sin datos de ejemplo: un documento con esquema antiguo (_id ObjectId,
+// urgencia numérica) rompía la deserialización de DecisionDocument y hacía
+// fallar /api/decisions y GraphQL. Las decisiones las crea el propio servicio.
 print('✅ Inicialización de decision_db completada.');

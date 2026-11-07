@@ -1,13 +1,8 @@
 package com.tickets.service.application.services.kafka;
 
-import com.tickets.service.application.usecases.TicketConsumerService;
-import com.tickets.service.infraestructure.repository.ProcessedEventRepository;
-import com.tickets.service.model.ProcessedEvent;
-import com.trazabilidad.common.dto.KafkaResponseDto;
-import com.trazabilidad.common.enums.EventType;
-
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import java.time.Instant;
+import java.util.EnumSet;
+import java.util.Set;
 
 import org.springframework.dao.DataIntegrityViolationException;
 import org.springframework.kafka.annotation.KafkaListener;
@@ -15,9 +10,16 @@ import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
-import java.time.Instant;
-import java.util.EnumSet;
-import java.util.Set;
+import com.tickets.service.application.usecases.TicketConsumerService;
+import com.tickets.service.application.usecases.TicketService;
+import com.tickets.service.infraestructure.repository.ProcessedEventRepository;
+import com.tickets.service.model.ProcessedEvent;
+import com.trazabilidad.common.dto.KafkaResponseDto;
+import com.trazabilidad.common.enums.EventType;
+
+import jakarta.persistence.EntityNotFoundException;
+import lombok.RequiredArgsConstructor;
+import lombok.extern.slf4j.Slf4j;
 
 @Slf4j
 @Service
@@ -27,9 +29,12 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
     private static final String GROUP = "ticket-notifier";
 
     private final ProcessedEventRepository processedRepo;
+    private final TicketService ticketService;
 
-    /** Eventos que este consumidor procesa. TICKET_CREADO se excluye a propósito:
-     *  lo produce el propio tickets-service y no debe notificarse a sí mismo. */
+    /**
+     * Eventos que este consumidor procesa. TICKET_CREADO se excluye a propósito:
+     * lo produce el propio tickets-service y no debe notificarse a sí mismo.
+     */
     private static final Set<EventType> EVENTOS_DE_VUELTA = EnumSet.of(
             EventType.TICKET_CLASIFICADO,
             EventType.TICKET_PROCESADO,
@@ -37,16 +42,15 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
             EventType.TICKET_ACTUALIZADO_MANUAL);
 
     @KafkaListener(
-            topics = "${kafka.topics.ticket-events:tickets.events}",
-            groupId = GROUP,
+            topics = "${kafka.topics.decision-events:decision.events}",
+            groupId = "${spring.kafka.consumer.group-id:tickets-service-group}",
             containerFactory = "kafkaListenerContainerFactory")
     @Transactional
     public void onEvent(KafkaResponseDto event, Acknowledgment ack) {
 
-        // 1. Parsear y filtrar: solo eventos "de vuelta"
+        // 1. Filtrar: solo eventos "de vuelta"
         EventType tipo = parsearEventType(event.eventType());
         if (tipo == null || !EVENTOS_DE_VUELTA.contains(tipo)) {
-            // Se ackea para no bloquear el offset; no es un error, es ruido
             ack.acknowledge();
             return;
         }
@@ -55,8 +59,8 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
                 event.eventType(), event.eventId(), event.ticketId());
 
         // 2. IDEMPOTENCIA ATÓMICA: insertar el marcador ANTES de la lógica.
-        // saveAndFlush → el INSERT se ejecuta AHORA (no al commit).
-        // Si ya existe, el unique constraint lanza DataIntegrityViolationException.
+        // saveAndFlush → el INSERT se ejecuta AHORA; si ya existe, el unique
+        // constraint lanza DataIntegrityViolationException.
         try {
             processedRepo.saveAndFlush(ProcessedEvent.builder()
                     .eventId(event.eventId())
@@ -64,8 +68,7 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
                     .processedAt(Instant.now())
                     .build());
         } catch (DataIntegrityViolationException e) {
-            log.info("⏭️  Evento {} ya procesado por {}, ignorando",
-                    event.eventId(), GROUP);
+            log.info("⏭️  Evento {} ya procesado por {}, ignorando", event.eventId(), GROUP);
             ack.acknowledge();
             return;
         }
@@ -73,36 +76,53 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
         // 3. Lógica de negocio
         try {
             switch (tipo) {
-                case TICKET_CLASIFICADO -> notificarClasificacion(event);
+                case TICKET_CLASIFICADO -> {
+                    aplicarClasificacion(event);
+                    notificarClasificacion(event);
+                }
                 case TICKET_PROCESADO -> notificarProcesado(event);
                 case TICKET_ERROR -> alertarError(event);
                 case TICKET_ACTUALIZADO_MANUAL -> notificarCambioManual(event);
                 default -> log.warn("⚠️  Tipo no manejado: {}", tipo);
             }
 
-            // 4. Acknowledge (commit del offset)
             ack.acknowledge();
             log.info("✅ Evento {} procesado correctamente", event.eventId());
 
+        } catch (EntityNotFoundException e) {
+            // Ticket borrado entre medias: no tiene sentido reintentar.
+            log.warn("⚠️  Evento {} descartado: {}", event.eventId(), e.getMessage());
+            ack.acknowledge();
         } catch (Exception e) {
             // Rollback → el ProcessedEvent también se borra → Kafka reentrega
             log.error("❌ Error procesando evento {} (ticket {}): {}",
                     event.eventId(), event.ticketId(), e.getMessage(), e);
-            throw e; // relanzar para que @Transactional haga rollback
+            throw e;
         }
     }
 
+    private void aplicarClasificacion(KafkaResponseDto event) {
+        if (event.ticketId() == null) {
+            throw new IllegalArgumentException("Evento sin ticketId: " + event.eventId());
+        }
+        ticketService.aplicarDecision(
+                event.ticketId(),
+                event.categoria(),
+                event.urgencia(),
+                event.probabilidad(),
+                event.decisionId());
+    }
+
     private EventType parsearEventType(String valor) {
-        if (valor == null || valor.isBlank())
+        if (valor == null || valor.isBlank()) {
             return null;
+        }
         try {
             return EventType.valueOf(valor.trim().toUpperCase());
         } catch (IllegalArgumentException e) {
             return null;
         }
     }
-
-    // ---------- Lógica de negocio (simulada por ahora) ----------
 
     private void notificarClasificacion(KafkaResponseDto event) {
         log.info("🏷️  [NOTIFICACIÓN] Ticket {} clasificado como {} (urgencia {})",

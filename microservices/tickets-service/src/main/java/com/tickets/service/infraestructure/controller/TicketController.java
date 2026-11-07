@@ -1,17 +1,5 @@
 package com.tickets.service.infraestructure.controller;
 
-import org.springframework.web.bind.annotation.RequestMapping;
-import org.springframework.web.bind.annotation.RestController;
-
-import com.tickets.service.application.usecases.TicketService;
-import com.tickets.service.infraestructure.adapters.dto.in.TicketResponseDto;
-import com.tickets.service.infraestructure.adapters.dto.on.TicketRequestDto;
-import com.tickets.service.infraestructure.adapters.mapper.TicketRestMapper;
-import com.tickets.service.model.Ticket;
-
-import jakarta.validation.Valid;
-import lombok.RequiredArgsConstructor;
-
 import java.net.URI;
 import java.util.List;
 
@@ -22,6 +10,18 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
+import org.springframework.web.bind.annotation.RestController;
+
+import com.tickets.service.application.usecases.TicketService;
+import com.tickets.service.infraestructure.adapters.dto.in.TicketResponseDto;
+import com.tickets.service.infraestructure.adapters.dto.on.TicketRequestDto;
+import com.tickets.service.infraestructure.adapters.mapper.TicketRestMapper;
+import com.tickets.service.model.Ticket;
+
+import jakarta.validation.Valid;
+import lombok.RequiredArgsConstructor;
 
 @RestController
 @RequiredArgsConstructor
@@ -45,30 +45,27 @@ public class TicketController {
     }
 
     @PostMapping
-    public ResponseEntity<TicketResponseDto> createTicket(@Valid @RequestBody TicketRequestDto createdDto) {
-        Ticket saved = ticketService.crearTicket(ticketRestMapper.toDtoTicket(createdDto));
+    public ResponseEntity<TicketResponseDto> createTicket(@Valid @RequestBody TicketRequestDto request) {
+        Ticket saved = ticketService.crearTicket(ticketRestMapper.toDtoTicket(request));
         URI location = URI.create("/api/tickets/" + saved.getId());
         return ResponseEntity.created(location).body(ticketRestMapper.toDto(saved));
     }
 
     @PutMapping("/{id}")
     public ResponseEntity<TicketResponseDto> updateTicket(@PathVariable Long id,
-            @RequestBody TicketRequestDto request) {
+            @Valid @RequestBody TicketRequestDto request) {
 
-        Ticket ticket = new Ticket();
+        Ticket ticket = ticketRestMapper.toDtoTicket(request);
         ticket.setId(id);
-        ticket.setTitulo(request.titulo());
-        ticket.setDescripcion(request.descripcion());
-        ticket.setUrgencia(request.urgencia());
 
-        Ticket updatedTicket = ticketService.actualizarTicket(ticket);
-        TicketResponseDto response = ticketRestMapper.toDto(updatedTicket);
-        return ResponseEntity.ok().body(response);
+        Ticket updated = ticketService.actualizarTicket(ticket);
+        return ResponseEntity.ok(ticketRestMapper.toDto(updated));
     }
 
     @DeleteMapping("/{id}")
-    public ResponseEntity<Void> deleteTask(@PathVariable Long id, @RequestBody String user) {
-        ticketService.deleteTicket(id, user);
+    public ResponseEntity<Void> deleteTicket(@PathVariable Long id,
+            @RequestParam(name = "usuario", defaultValue = "sistema") String usuario) {
+        ticketService.deleteTicket(id, usuario);
         return ResponseEntity.noContent().build();
     }
 }

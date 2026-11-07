@@ -1,7 +1,7 @@
 package com.decisiones.service.application.component;
 
-import com.decisiones.service.domain.model.OutboxEvent;
-import com.decisiones.service.graphql.codegen.OutboxStatusTO;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
 import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
 import org.springframework.data.mongodb.core.query.Criteria;
@@ -9,11 +9,15 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 import org.springframework.stereotype.Component;
 
+import com.decisiones.service.domain.model.OutboxEvent;
+import com.decisiones.service.domain.valueobject.OutboxStatus;
+
 import lombok.RequiredArgsConstructor;
 import reactor.core.publisher.Mono;
 
-import java.time.Instant;
-
+/**
+ * Actualizaciones atómicas sobre el outbox.
+ */
 @Component
 @RequiredArgsConstructor
 public class OutboxUpdateRepository {
@@ -21,45 +25,42 @@ public class OutboxUpdateRepository {
     private final ReactiveMongoTemplate mongoTemplate;
 
     /**
-     * Marca un evento como PUBLISHED solo si sigue en PENDING.
-     * Devuelve el número de documentos modificados (1 si se actualizó, 0 si no).
-     * Si dos instancias del publicador intentan publicar el mismo evento,
-     * solo una obtendrá modifiedCount = 1. La otra ve 0 y descarta el envío.
+     * Marca el evento como publicado. Devuelve {@code true} solo si el evento
+     * seguía pendiente (evita publicar dos veces).
      */
-    public Mono<Long> markAsPublished(String id, Instant processedAt) {
-        Query query = Query.query(
-                Criteria.where("_id").is(id)
-                        .and("status").is(OutboxStatusTO.PENDING));
-
+    public Mono<Boolean> markAsPublished(String id, Instant processedAt) {
+        Query query = Query.query(Criteria.where("_id").is(id)
+                .and("status").is(OutboxStatus.PENDING));
         Update update = new Update()
-                .set("status", OutboxStatusTO.PUBLISHED)
-                .set("processedAt", processedAt);
+                .set("status", OutboxStatus.PUBLISHED)
+                .set("processedAt", processedAt)
+                .set("lastError", null);
 
         return mongoTemplate.updateFirst(query, update, OutboxEvent.class)
-                .map(result -> result.getModifiedCount());
+                .map(result -> result.getModifiedCount() > 0);
     }
 
     /**
-     * Incrementa el contador de reintentos y guarda el último error.
-     * Si supera maxRetries, marca como FAILED en la misma operación.
+     * Incrementa el contador de reintentos y deja el evento pendiente de nuevo.
+     * Si se supera el máximo de reintentos se marca como {@code FAILED}.
      */
-    public Mono<Long> registerFailure(String id, String error, int maxRetries) {
-        Query query = Query.query(Criteria.where("_id").is(id));
+    public Mono<Boolean> registerFailure(String id, String error, int maxRetries) {
+        Query pending = Query.query(Criteria.where("_id").is(id)
+                .and("status").is(OutboxStatus.PENDING));
+        String mensaje = error == null ? "error desconocido" : error.substring(0, Math.min(error.length(), 500));
 
-        // Incrementa retryCount siempre
-        Update update = new Update()
-                .inc("retryCount", 1)
-                .set("lastError", error);
-
-        return mongoTemplate.updateFirst(query, update, OutboxEvent.class)
-                .flatMap(result -> {
-                    // Después comprobamos si hay que marcar como FAILED
-                    Query failedQuery = Query.query(
-                            Criteria.where("_id").is(id)
-                                    .and("retryCount").gte(maxRetries));
-                    Update failUpdate = new Update().set("status", OutboxStatusTO.FAILED);
-                    return mongoTemplate.updateFirst(failedQuery, failUpdate, OutboxEvent.class);
-                })
+        Mono<Long> incremento = mongoTemplate.updateFirst(pending,
+                new Update().inc("retryCount", 1).set("lastError", mensaje), OutboxEvent.class)
                 .map(result -> result.getModifiedCount());
+
+        Query agotado = Query.query(Criteria.where("_id").is(id)
+                .and("status").is(OutboxStatus.PENDING)
+                .and("retryCount").gte(maxRetries));
+        Update marcarFallido = new Update().set("status", OutboxStatus.FAILED)
+                .set("processedAt", Instant.now().truncatedTo(ChronoUnit.SECONDS));
+
+        return incremento
+                .then(mongoTemplate.updateFirst(agotado, marcarFallido, OutboxEvent.class))
+                .map(result -> true);
     }
 }

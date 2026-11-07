@@ -1,34 +1,47 @@
 package com.decisiones.service.application.component;
 
-import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 
+import org.springframework.data.mongodb.core.ReactiveMongoTemplate;
+import org.springframework.data.mongodb.core.query.Criteria;
+import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
-import com.decisiones.service.graphql.codegen.OutboxStatusTO;
-import com.decisiones.service.infrastructure.repository.OutboxRepository;
+import com.decisiones.service.domain.model.OutboxEvent;
+import com.decisiones.service.domain.valueobject.OutboxStatus;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Purga diaria de eventos antiguos del outbox.
+ */
+@Slf4j
 @Component
 @RequiredArgsConstructor
-@Slf4j
 public class OutboxCleaner {
 
-    private final OutboxRepository outboxRepository;
+    private static final int RETENTION_DAYS = 7;
 
-    @Scheduled(cron = "0 0 3 * * *") // todos los días a las 3 AM
-    public void limpiar() {
-        Instant cutoff = Instant.now().minus(Duration.ofDays(7));
+    private final ReactiveMongoTemplate mongoTemplate;
 
-        outboxRepository.deleteByStatusAndProcessedAtBefore(OutboxStatusTO.PUBLISHED, cutoff)
-                .doOnSuccess(n -> log.info("🧹 Borrados {} eventos PUBLISHED antiguos", n))
-                .subscribe();
+    @Scheduled(cron = "${outbox.cleaner.cron:0 0 3 * * *}")
+    public void purgarAntiguos() {
+        Instant corte = Instant.now().minus(RETENTION_DAYS, ChronoUnit.DAYS);
 
-        outboxRepository.deleteByStatusAndCreatedAtBefore(OutboxStatusTO.FAILED, cutoff)
-                .doOnSuccess(n -> log.info("🧹 Borrados {} eventos FAILED antiguos", n))
-                .subscribe();
+        Query publicados = Query.query(Criteria.where("status").is(OutboxStatus.PUBLISHED)
+                .and("processedAt").lt(corte));
+        Query fallidos = Query.query(Criteria.where("status").is(OutboxStatus.FAILED)
+                .and("createdAt").lt(corte));
+
+        mongoTemplate.remove(publicados, OutboxEvent.class)
+                .doOnNext(result -> log.info("Outbox: {} eventos publicados purgados", result.getDeletedCount()))
+                .subscribe(null, error -> log.error("Error purgando el outbox: {}", error.getMessage()));
+
+        mongoTemplate.remove(fallidos, OutboxEvent.class)
+                .doOnNext(result -> log.info("Outbox: {} eventos fallidos purgados", result.getDeletedCount()))
+                .subscribe(null, error -> log.error("Error purgando el outbox: {}", error.getMessage()));
     }
 }

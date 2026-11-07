@@ -49,25 +49,16 @@ services:
       - mongodb_data:/data/db
       - ./microservices/decisiones-service/src/main/resources/mongo-init.js:/docker-entrypoint-initdb.d/mongo-init.js:ro
       - ./mongo-entrypoint.sh:/mongo-entrypoint.sh:ro
+      - ./mongo-healthcheck.sh:/mongo-healthcheck.sh:ro
     networks:
       - microservice-network
     healthcheck:
-      # Healthcheck que también inicializa el Replica Set
-      test: >
-        mongosh --quiet --eval "
-          try {
-            rs.status().ok
-          } catch (e) {
-            rs.initiate({
-              _id: 'rs0',
-              members: [{ _id: 0, host: 'decision_db:27017' }]
-            }).ok
-          }
-        "
-      interval: 10s
-      timeout: 5s
-      retries: 10  # Aumentamos los reintentos para dar tiempo a la inicialización
-      start_period: 30s
+      # Inicia el Replica Set y espera a que el nodo sea PRIMARY
+      test: ["CMD-SHELL", "bash /mongo-healthcheck.sh"]
+      interval: 5s
+      timeout: 10s
+      retries: 30
+      start_period: 20s
   kafka:
     image: apache/kafka:4.2.2
     container_name: kafka
@@ -124,6 +115,7 @@ services:
       SPRING_APPLICATION_NAME: tickets-service
       EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka/
       JAVA_TOOL_OPTIONS: "-Xms512m -Xmx2g"
+      EUREKA_DEFAULT_ZONE: "http://eureka-server:8761/eureka/"
       SPRING_DATASOURCE_URL: jdbc:postgresql://tickets_bd:5432/tickets_bd
       SPRING_DATASOURCE_USERNAME: tapulira
       SPRING_DATASOURCE_PASSWORD_FILE: /run/secrets/db_tickets_password
@@ -135,7 +127,7 @@ services:
       eureka-server:
         condition: service_started
       tickets_bd:
-        condition: service_started
+        condition: service_healthy
     secrets:
       - db_tickets_password
     networks:
@@ -152,7 +144,8 @@ services:
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/"
       SPRING_DATA_MONGODB_URI: "mongodb://tapulira:$${db_decision_password}@decision_db:27017/decision_db?authSource=admin&directConnection=true"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      LAYA_BASEURL: "http://laya:8765"
+      EUREKA_DEFAULT_ZONE: "http://eureka-server:8761/eureka/"
+      LAYA_BASE_URL: "http://laya:8765"
       LAYA_PRELOAD_ENABLED: "false"
       LAYA_MODE: "client"
       SPRING_AUTOCONFIGURE_EXCLUDE: "io.github.apscot.laya.spring.LayaAutoConfiguration"
@@ -169,12 +162,6 @@ services:
       - db_decision_password
     networks:
       - microservice-network
-    healthcheck:
-      test: ["CMD-SHELL", "curl -sf -X POST http://localhost:8082/graphql -H 'Content-Type: application/json' -d '{\"query\":\"{__typename}\"}' || exit 1"]
-      interval: 15s
-      timeout: 5s
-      retries: 5
-      start_period: 60s
 
 # Secrets
 secrets:

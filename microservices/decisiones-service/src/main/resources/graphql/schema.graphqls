@@ -2,64 +2,53 @@ scalar Long
 scalar DateTime
 
 enum Categoria {
-    SOPORTE
-    VENTAS
-    FACTURACION
-    INFORMATICA
+  SOPORTE
+  VENTAS
+  FACTURACION
+  INFORMATICA
 }
 
 enum Urgencia {
-    NIVEL_1
-    NIVEL_2
-    NIVEL_3
-    NIVEL_4
-    NIVEL_5
+  NIVEL_1
+  NIVEL_2
+  NIVEL_3
+  NIVEL_4
+  NIVEL_5
 }
 
-enum Estado{
-    PENDIENTE
-    PROCESADO
-    ERROR
-    ELIMINADO
+enum Event {
+  TICKET_CREADO
+  TICKET_CLASIFICADO
+  TICKET_PROCESADO
+  TICKET_ERROR
+  TICKET_ACTUALIZADO_MANUAL
 }
 
-enum Event{
-    TICKET_CREADO
-    TICKET_CLASIFICADO
-    TICKET_PROCESADO
-    TICKET_ERROR
-    TICKET_ACTUALIZADO_MANUAL
-}
-
-enum OutboxStatus {
-    PENDING
-    PUBLISHED
-    FAILED
-}
-
+"""
+Decisión tomada por el motor Laya sobre un ticket.
+"""
 type Decision {
-    id: ID!
-    eventType: Event!
-    codigo: String!
-    ticketId: Long!
-    categoria: Categoria!
-    urgencia: Urgencia!
-    probabilidad: Float!
-    fechaDecision: DateTime!
-    contexto: String!
-    version: Long!
+  id: ID!
+  eventType: Event!
+  codigo: String!
+  ticketId: Long!
+  categoria: Categoria!
+  urgencia: Urgencia!
+  probabilidad: Float!
+  fechaDecision: DateTime!
+  contexto: String!
+  version: Long!
 }
 
-type Probability {
-    key: String!
-    value: Float!
+type Query {
+  """Devuelve una decisión por el identificador del evento que la originó."""
+  decision(eventId: ID!): Decision
+
+  """Últimas decisiones registradas (limit por defecto 20)."""
+  decisiones(limit: Int = 20): [Decision!]!
 }
 
-type LayaAnswer {
-    name: String
-    type: String
-    choice: String
-    score: Float
-    probabilities: [Probability]
-    confidence: Float!
+type Mutation {
+  """Clasifica un texto libre con Laya y registra la decisión."""
+  analizar(ticketId: Long!, texto: String!): Decision!
 }

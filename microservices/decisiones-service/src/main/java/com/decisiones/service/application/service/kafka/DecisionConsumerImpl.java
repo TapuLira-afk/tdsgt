@@ -1,87 +1,70 @@
 package com.decisiones.service.application.service.kafka;
 
-import java.time.LocalDateTime;
+import java.time.Duration;
 
 import org.springframework.kafka.annotation.KafkaListener;
 import org.springframework.kafka.support.Acknowledgment;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 import com.decisiones.service.application.usecases.DecisionConsumer;
-import com.decisiones.service.application.usecases.LayaDecisionService;
-import com.decisiones.service.domain.model.DecisionDocument;
-import com.decisiones.service.graphql.codegen.EventTO;
-import com.decisiones.service.infrastructure.repository.DecisionRepository;
+import com.decisiones.service.application.usecases.DecisionService;
+import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trazabilidad.common.dto.KafkaResponseDto;
+import com.trazabilidad.common.enums.EventType;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 
+/**
+ * Consumidor de eventos de tickets.
+ *
+ * <p>
+ * Solo reacciona a {@code TICKET_CREADO}; el resto de eventos se confirman
+ * y se descartan. La idempotencia la garantiza {@link DecisionService} por
+ * {@code eventId}.
+ * </p>
+ */
 @Slf4j
 @Service
 @RequiredArgsConstructor
 public class DecisionConsumerImpl implements DecisionConsumer {
 
-    private static final String GROUP = "decision-notifier";
+    private static final Duration TIMEOUT_PROCESO = Duration.ofSeconds(180);
 
-    private final LayaDecisionService laya;
-    private final DecisionRepository repository;
+    private final DecisionService decisionService;
+    private final ObjectMapper objectMapper; // Inyecta ObjectMapper
 
-    @KafkaListener(topics = "${kafka.topics.ticket-events:tickets.events}", groupId = GROUP, containerFactory = "kafkaListenerContainerFactory")
-    @Transactional
-    public void onEvent(KafkaResponseDto event, Acknowledgment ack) {
-
-        // 🔒 FILTRO CRÍTICO: solo procesar tickets nuevos.
-        // Si no filtramos, decisiones-service consumiría sus propios
-        // TICKET_CLASIFICADO/PROCESADO y entraría en bucle infinito.
-        if (!"TICKET_CREADO".equalsIgnoreCase(event.eventType())) {
-            ack.acknowledge();
-            return;
-        }
-
-        log.info("📥 Recibido TICKET_CREADO (eventId={}, ticket={})",
-                event.eventId(), event.ticketId());
-
-        // Idempotencia
-        if (repository.existsById(event.eventId()).block()) {
-            log.warn("⚠️ Evento {} ya procesado, ignorando", event.eventId());
-            ack.acknowledge();
+    @Override
+    @KafkaListener(topics = "${kafka.topics.ticket-events:tickets.events}", groupId = "${spring.kafka.consumer.group-id:decisiones-service-group}", containerFactory = "kafkaListenerContainerFactory")
+    public void onEvent(String eventJson, Acknowledgment acknowledgment) {
+        if (eventJson == null || eventJson.isBlank()) {
+            log.warn("Evento vacío, se descarta");
+            acknowledgment.acknowledge();
             return;
         }
 
         try {
-            // 1. Llamar a Laya
-            DecisionDocument document = laya
-                    .decidir(event.ticketId(), event.tituloDescripcion())
-                    .block();
+            KafkaResponseDto event = objectMapper.readValue(eventJson, KafkaResponseDto.class);
 
-            if (document == null) {
-                log.error("❌ Laya devolvió null para ticket={}", event.ticketId());
-                ack.acknowledge();
+            if (event.eventId() == null) {
+                log.warn("Evento sin eventId, se descarta");
+                acknowledgment.acknowledge();
                 return;
             }
 
-            // 2. Completar campos
-            document.setEventId(event.eventId());
-            document.setEventType(EventTO.valueOf(event.eventType()));
-            document.setOccurredAt(event.occurredAt());
-            document.setCodigo(event.codigo());
-            document.setFechaDecision(LocalDateTime.now());
+            if (!EventType.TICKET_CREADO.name().equalsIgnoreCase(event.eventType())) {
+                log.debug("Evento {} de tipo {} ignorado por decisiones-service",
+                        event.eventId(), event.eventType());
+                acknowledgment.acknowledge();
+                return;
+            }
 
-            // 3. Persistir
-            repository.save(document).block();
-            log.info("✅ Decisión guardada para ticket={} (eventId={})",
-                    event.ticketId(), event.eventId());
-
-            // 4. Encolar evento de salida en el outbox (topic = tickets.events)
-            // Esto lo hará el servicio que persiste la decisión. Ver punto 5.
-
-            ack.acknowledge();
-
+            decisionService.procesarEvento(event).block(TIMEOUT_PROCESO);
+            acknowledgment.acknowledge();
+            log.info("Evento {} procesado (ticket {})", event.eventId(), event.ticketId());
         } catch (Exception e) {
-            log.error("❌ Error procesando evento {} para ticket={}",
-                    event.eventId(), event.ticketId(), e);
-            // No ackear → Kafka reentrega
+            log.error("Error procesando el evento: {}", e.getMessage(), e);
+            acknowledgment.acknowledge(); // Confirmar para no bloquear la partición
         }
     }
 }

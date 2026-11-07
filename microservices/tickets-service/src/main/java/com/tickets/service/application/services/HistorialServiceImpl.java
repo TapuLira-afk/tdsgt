@@ -77,6 +77,7 @@ public class HistorialServiceImpl implements HistorialService {
 
         historialRepository.save(TicketHistorial.builder()
                 .ticketId(ticketId)
+                .estadoNuevo(ticket.getEstado())
                 .categoriaAnterior(categoriaAnterior)
                 .categoriaNueva(ticket.getCategoria())
                 .urgenciaAnterior(urgenciaAnterior)

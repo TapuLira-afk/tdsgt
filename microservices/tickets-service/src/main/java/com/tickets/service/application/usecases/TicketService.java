@@ -1,10 +1,13 @@
 package com.tickets.service.application.usecases;
 
-import com.tickets.service.model.Ticket;
+import java.math.BigDecimal;
 import java.util.List;
 import java.util.Optional;
 
+import com.tickets.service.model.Ticket;
+
 public interface TicketService {
+
     Ticket crearTicket(Ticket ticket);
 
     Optional<Ticket> obtenerTicket(Long id);
@@ -14,4 +17,10 @@ public interface TicketService {
     List<Ticket> obtenerTodosTickets();
 
     void deleteTicket(Long id, String usuario);
+
+    /**
+     * Aplica la clasificación devuelta por el servicio de decisiones.
+     */
+    Ticket aplicarDecision(Long ticketId, String categoria, Integer urgencia, BigDecimal probabilidad,
+            String decisionId);
 }

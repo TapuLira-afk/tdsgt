@@ -19,9 +19,11 @@ public class TicketProducerServiceImpl implements TicketProducerService {
     private String topic;
 
     private final KafkaTemplate<String, Object> kafkaTemplate;
+    // Elimina el ObjectMapper si no lo usas para otra cosa
 
     @Override
     public void sendTicketEvent(KafkaResponseDto event) {
+        // Enviamos el OBJETO, no el String
         send(String.valueOf(event.ticketId()), event);
     }
 

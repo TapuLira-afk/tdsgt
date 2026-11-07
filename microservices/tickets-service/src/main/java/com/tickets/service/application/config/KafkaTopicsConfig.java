@@ -15,4 +15,12 @@ public class KafkaTopicsConfig {
                 .replicas(1)
                 .build();
     }
+
+    @Bean
+    public NewTopic decisionEventsTopic() {
+        return TopicBuilder.name("decision.events")
+                .partitions(3)
+                .replicas(1)
+                .build();
+    }
 }
