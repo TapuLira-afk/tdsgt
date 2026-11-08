@@ -18,17 +18,13 @@ public class LayaQuestionFactory {
     static {
         Map<String, String> tmp = new LinkedHashMap<>();
         for (CategoriaTicket c : CategoriaTicket.values()) {
-            String prev = tmp.put(c.name(), c.getDescripcion());
-            if (prev != null) {
-                throw new IllegalStateException(
-                        "CategoriaTicket con name() duplicado: " + c.name());
-            }
+            tmp.put(c.name(), c.getDescripcion());
         }
         CATEGORIAS_CRITERIA = Collections.unmodifiableMap(tmp);
     }
 
     private static final List<String> URGENCIA_CRITERIA = List.copyOf(java.util.Arrays.stream(UrgenciaTicket.values())
-            .map(UrgenciaTicket::getDescripcion)
+            .map(u -> u.getDescripcion())
             .toList());
 
     public Map<String, Object> construir() {

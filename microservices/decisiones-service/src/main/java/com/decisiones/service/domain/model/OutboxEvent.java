@@ -25,6 +25,13 @@ import lombok.Setter;
 @AllArgsConstructor
 public class OutboxEvent {
 
+    // Constantes de nombre de propiedad para consultas type-safe
+    public static final String PROP_ID = "id";
+    public static final String PROP_STATUS = "status";
+    public static final String PROP_PROCESSED_AT = "processedAt";
+    public static final String PROP_RETRY_COUNT = "retryCount";
+    public static final String PROP_LAST_ERROR = "lastError";
+
     @Id
     private String id;
 

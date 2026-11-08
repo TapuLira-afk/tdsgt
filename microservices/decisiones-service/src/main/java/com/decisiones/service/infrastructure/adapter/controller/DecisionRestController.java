@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.UUID;
 
+import org.springframework.data.domain.PageRequest;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -31,8 +32,10 @@ import reactor.core.publisher.Mono;
 /**
  * API REST de apoyo (frontend y documentación OpenAPI).
  *
- * <p>La API principal del servicio es GraphQL; este controlador expone las
- * mismas operaciones de forma sencilla para pruebas manuales.</p>
+ * <p>
+ * La API principal del servicio es GraphQL; este controlador expone las
+ * mismas operaciones de forma sencilla para pruebas manuales.
+ * </p>
  */
 @Slf4j
 @RestController
@@ -48,8 +51,7 @@ public class DecisionRestController {
     @GetMapping
     public Flux<DecisionTO> listar(@RequestParam(defaultValue = "50") int limit) {
         int maximo = Math.max(1, Math.min(limit, 200));
-        return decisionRepository.findTop10ByOrderByFechaDecisionDesc()
-                .take(maximo)
+        return decisionRepository.findAllByOrderByFechaDecisionDesc(PageRequest.of(0, maximo))
                 .map(decisionMapper::toGraphQl);
     }
 
@@ -81,9 +83,11 @@ public class DecisionRestController {
     public Mono<ResponseEntity<Void>> eliminar(@PathVariable String eventId) {
         return Mono.fromCallable(() -> UUID.fromString(eventId))
                 .onErrorMap(e -> new IllegalArgumentException("eventId no es un UUID válido: " + eventId))
-                .flatMap(id -> decisionRepository.deleteById(id).thenReturn(true))
-                .map(ok -> ok ? ResponseEntity.noContent().<Void>build()
-                        : ResponseEntity.notFound().build());
+                .flatMap(id -> decisionRepository.existsById(id)
+                        .flatMap(existe -> existe
+                                ? decisionRepository.deleteById(id)
+                                        .thenReturn(ResponseEntity.noContent().<Void>build())
+                                : Mono.just(ResponseEntity.notFound().build())));
     }
 
     @GetMapping("/stats")
@@ -94,6 +98,6 @@ public class DecisionRestController {
                         .doOnNext(total -> porCategoria.put(categoria.name(), total)))
                 .then(Mono.fromSupplier(() -> Map.<String, Object>of(
                         "porCategoria", porCategoria,
-                        "total", porCategoria.values().stream().mapToLong(Long::longValue).sum())));
+                        "total", porCategoria.values().stream().mapToLong(v -> v == null ? 0L : v).sum())));
     }
 }

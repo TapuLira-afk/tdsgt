@@ -7,6 +7,7 @@ import java.time.LocalDateTime;
 import java.util.Objects;
 import java.util.UUID;
 
+import org.springframework.dao.DuplicateKeyException; // ✅ LÍNEA CAMBIADA
 import org.springframework.stereotype.Service;
 
 import com.decisiones.service.application.usecases.DecisionService;
@@ -18,7 +19,6 @@ import com.decisiones.service.infrastructure.repository.DecisionRepository;
 import com.decisiones.service.infrastructure.repository.OutboxRepository;
 import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mongodb.DuplicateKeyException;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EstadoTicket;
 import com.trazabilidad.common.enums.EventType;
@@ -27,10 +27,6 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import reactor.core.publisher.Mono;
 
-/**
- * Orquesta el flujo: evento de entrada -> Laya -> decisión persistida ->
- * outbox.
- */
 @Slf4j
 @Service
 @RequiredArgsConstructor

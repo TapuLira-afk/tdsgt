@@ -27,7 +27,7 @@ public record LayaApiResponse(
         }
         return answers.entrySet().stream()
                 .filter(e -> nombre.equalsIgnoreCase(e.getKey()))
-                .map(Map.Entry::getValue)
+                .map(e -> e.getValue())
                 .findFirst()
                 .orElse(null);
     }

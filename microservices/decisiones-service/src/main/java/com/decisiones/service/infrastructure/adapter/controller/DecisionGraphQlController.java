@@ -13,7 +13,7 @@ import com.decisiones.service.domain.model.DecisionDocument;
 import com.decisiones.service.graphql.codegen.DecisionTO;
 import com.decisiones.service.infrastructure.adapter.mapper.DecisionMapper;
 import com.decisiones.service.infrastructure.repository.DecisionRepository;
-import com.mongodb.DuplicateKeyException;
+import org.springframework.dao.DuplicateKeyException;
 import com.trazabilidad.common.enums.EventType;
 
 import lombok.RequiredArgsConstructor;
@@ -61,9 +61,9 @@ public class DecisionGraphQlController {
                 .map(decisionMapper::toGraphQl)
                 .doOnNext(dto -> log.info("Análisis manual registrado para el ticket {}: {}", ticketId,
                         dto.getCategoria()))
-                .onErrorResume(DuplicateKeyException.class, e -> {
+                .onErrorMap(DuplicateKeyException.class, e -> {
                     log.warn("El ticket {} ya tiene una decisión, se ignora el nuevo análisis", ticketId);
-                    return Mono.error(new IllegalStateException("El ticket ya tiene una decisión registrada"));
+                    return new IllegalStateException("El ticket ya tiene una decisión registrada", e);
                 });
     }
 

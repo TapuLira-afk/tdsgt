@@ -24,6 +24,9 @@ import lombok.extern.slf4j.Slf4j;
 public class OutboxCleaner {
 
     private static final int RETENTION_DAYS = 7;
+    private static final String STATUS = "status";
+    private static final String PROCESSED_AT = "processedAt";
+    private static final String CREATED_AT = "createdAt";
 
     private final ReactiveMongoTemplate mongoTemplate;
 
@@ -31,10 +34,10 @@ public class OutboxCleaner {
     public void purgarAntiguos() {
         Instant corte = Instant.now().minus(RETENTION_DAYS, ChronoUnit.DAYS);
 
-        Query publicados = Query.query(Criteria.where("status").is(OutboxStatus.PUBLISHED)
-                .and("processedAt").lt(corte));
-        Query fallidos = Query.query(Criteria.where("status").is(OutboxStatus.FAILED)
-                .and("createdAt").lt(corte));
+        Query publicados = Query.query(Criteria.where(STATUS).is(OutboxStatus.PUBLISHED)
+                .and(PROCESSED_AT).lt(corte));
+        Query fallidos = Query.query(Criteria.where(STATUS).is(OutboxStatus.FAILED)
+                .and(CREATED_AT).lt(corte));
 
         mongoTemplate.remove(publicados, OutboxEvent.class)
                 .doOnNext(result -> log.info("Outbox: {} eventos publicados purgados", result.getDeletedCount()))

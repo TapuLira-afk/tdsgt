@@ -22,7 +22,6 @@ import reactor.core.publisher.Mono;
 @RequiredArgsConstructor
 public class OutboxPublisher {
 
-    private static final int BATCH_SIZE = 100;
     private static final int MAX_RETRIES = 5;
 
     private final OutboxRepository outboxRepository;
@@ -40,7 +39,7 @@ public class OutboxPublisher {
 
     private Mono<Void> publicar(OutboxEvent event) {
         return decisionProducer.publicar(event)
-                .then(outboxUpdateRepository.markAsPublished(event.getId(), Instant.now()))
+                .then(Mono.defer(() -> outboxUpdateRepository.markAsPublished(event.getId(), Instant.now())))
                 .doOnNext(actualizado -> {
                     if (Boolean.FALSE.equals(actualizado)) {
                         log.debug("El outbox {} ya estaba publicado", event.getId());

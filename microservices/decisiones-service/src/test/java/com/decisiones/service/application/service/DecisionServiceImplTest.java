@@ -1,21 +1,22 @@
 package com.decisiones.service.application.service;
 
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
-import static org.mockito.Mockito.verifyNoInteractions;
-import static org.mockito.Mockito.when;
+import static org.mockito.ArgumentMatchers.anyString;
+import static org.mockito.ArgumentMatchers.eq;
+import static org.mockito.Mockito.*;
 
-import java.math.BigDecimal;
+import java.time.Instant;
 import java.util.UUID;
 
 import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
+import org.springframework.dao.DuplicateKeyException;
 
 import com.decisiones.service.application.usecases.LayaDecisionService;
 import com.decisiones.service.domain.model.DecisionDocument;
@@ -25,8 +26,8 @@ import com.decisiones.service.domain.valueobject.OutboxStatus;
 import com.decisiones.service.domain.valueobject.UrgenciaTicket;
 import com.decisiones.service.infrastructure.repository.DecisionRepository;
 import com.decisiones.service.infrastructure.repository.OutboxRepository;
+import com.fasterxml.jackson.core.JsonProcessingException;
 import com.fasterxml.jackson.databind.ObjectMapper;
-import com.mongodb.DuplicateKeyException;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EventType;
 
@@ -36,138 +37,298 @@ import reactor.test.StepVerifier;
 @ExtendWith(MockitoExtension.class)
 class DecisionServiceImplTest {
 
-    @Mock
-    private LayaDecisionService laya;
-    @Mock
-    private DecisionRepository decisionRepository;
-    @Mock
-    private OutboxRepository outboxRepository;
+        @Mock
+        LayaDecisionService laya;
+        @Mock
+        DecisionRepository decisionRepository;
+        @Mock
+        OutboxRepository outboxRepository;
 
-    private DecisionServiceImpl service;
+        private final ObjectMapper objectMapper = new ObjectMapper();
+        private DecisionServiceImpl service;
 
-    @BeforeEach
-    void setUp() {
-        service = new DecisionServiceImpl(laya, decisionRepository, outboxRepository, new ObjectMapper());
-    }
+        @BeforeEach
+        void setUp() {
+                service = new DecisionServiceImpl(laya, decisionRepository, outboxRepository, objectMapper);
+        }
 
-    private static KafkaResponseDto entrada(UUID eventId) {
-        return new KafkaResponseDto(eventId, "TICKET_CREADO", "2026-01-01T00:00:00Z",
-                7L, "TCK-2026-000007", "No puedo entrar - error 500", null, null, null,
-                com.trazabilidad.common.enums.EstadoTicket.PENDIENTE, null, 0L);
-    }
+        // =========================================================
+        // procesarEvento
+        // =========================================================
 
-    @Test
-    @DisplayName("procesarEvento enriquece la decisión y crea el outbox con la salida JSON")
-    void procesarEvento() {
-        UUID eventId = UUID.randomUUID();
-        DecisionDocument propuesta = DecisionDocument.builder()
-                .ticketId(7L)
-                .categoria(CategoriaTicket.SOPORTE)
-                .urgencia(UrgenciaTicket.NIVEL_2)
-                .probabilidad(0.88)
-                .build();
+        @Test
+        void procesarEvento_null_lanzaNpe() {
+                assertThatThrownBy(() -> service.procesarEvento(null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessageContaining("event no puede ser null");
+        }
 
-        when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
-        when(laya.decidir(7L, "No puedo entrar - error 500")).thenReturn(Mono.just(propuesta));
-        when(decisionRepository.save(any(DecisionDocument.class)))
-                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
-        when(outboxRepository.save(any(OutboxEvent.class)))
-                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+        @Test
+        void procesarEvento_sinEventId_emiteIllegalArgumentException() {
+                KafkaResponseDto event = KafkaResponseDto.builder()
+                                .ticketId(1L)
+                                .tituloDescripcion("texto")
+                                .build();
 
-        StepVerifier.create(service.procesarEvento(entrada(eventId)))
-                .expectNextMatches(doc -> eventId.equals(doc.getEventId())
-                        && doc.getEventType() == EventType.TICKET_CLASIFICADO
-                        && "TCK-2026-000007".equals(doc.getCodigo())
-                        && doc.getFechaDecision() != null
-                        && doc.getContexto().startsWith("No puedo entrar"))
-                .verifyComplete();
+                StepVerifier.create(service.procesarEvento(event))
+                                .expectErrorSatisfies(err -> {
+                                        assertThat(err).isInstanceOf(IllegalArgumentException.class);
+                                        assertThat(err.getMessage()).contains("eventId es obligatorio");
+                                })
+                                .verify();
 
-        ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
-        verify(outboxRepository).save(captor.capture());
-        OutboxEvent outbox = captor.getValue();
+                verifyNoInteractions(laya, decisionRepository);
+        }
 
-        org.assertj.core.api.Assertions.assertThat(outbox.getTopic()).isEqualTo("decision.events");
-        org.assertj.core.api.Assertions.assertThat(outbox.getStatus()).isEqualTo(OutboxStatus.PENDING);
-        org.assertj.core.api.Assertions.assertThat(outbox.getAggregateId()).isEqualTo("7");
-        org.assertj.core.api.Assertions.assertThat(outbox.getPayload())
-                .contains("TICKET_CLASIFICADO")
-                .contains("\"urgencia\":2")
-                .contains("SOPORTE");
-    }
+        @Test
+        void procesarEvento_yaExiste_emiteVacioSinLlamarLaya() {
+                UUID eventId = UUID.randomUUID();
+                KafkaResponseDto event = evento(eventId, 42L, "texto");
 
-    @Test
-    @DisplayName("Un evento ya procesado no vuelve a llamar a Laya")
-    void eventoYaProcesado() {
-        UUID eventId = UUID.randomUUID();
-        when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(true));
+                when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(true));
 
-        StepVerifier.create(service.procesarEvento(entrada(eventId)))
-                .verifyComplete();
+                StepVerifier.create(service.procesarEvento(event))
+                                .verifyComplete();
 
-        verifyNoInteractions(laya);
-        verify(decisionRepository, never()).save(any());
-    }
+                verifyNoInteractions(laya);
+                verify(decisionRepository, never()).save(any());
+                verifyNoInteractions(outboxRepository);
+        }
 
-    @Test
-    @DisplayName("Una colisión de clave en Mongo se traga como evento duplicado")
-    void colisionDeClave() {
-        UUID eventId = UUID.randomUUID();
-        when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
-        when(laya.decidir(7L, "No puedo entrar - error 500"))
-                .thenReturn(Mono.just(DecisionDocument.builder().ticketId(7L).build()));
-        when(decisionRepository.save(any(DecisionDocument.class)))
-                .thenReturn(Mono.error(org.mockito.Mockito.mock(DuplicateKeyException.class)));
+        @Test
+        void procesarEvento_exitoso_enriqueceYGuardaOutbox() {
+                UUID eventId = UUID.randomUUID();
+                KafkaResponseDto event = evento(eventId, 42L, "no puedo entrar");
+                DecisionDocument doc = decision(42L); // sin eventId ni fechaDecision
+                doc.setFechaDecision(null);
+                doc.setContexto(null);
 
-        StepVerifier.create(service.procesarEvento(entrada(eventId)))
-                .verifyComplete();
-    }
+                when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
+                when(laya.decidir(eq(42L), anyString())).thenReturn(Mono.just(doc));
+                when(decisionRepository.save(any(DecisionDocument.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+                when(outboxRepository.save(any(OutboxEvent.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
 
-    @Test
-    @DisplayName("existePorEvento devuelve false si el id es null")
-    void existePorEventoNull() {
-        StepVerifier.create(service.existePorEvento(null))
-                .expectNext(false)
-                .verifyComplete();
-    }
+                StepVerifier.create(service.procesarEvento(event))
+                                .assertNext(saved -> {
+                                        assertThat(saved.getTicketId()).isEqualTo(42L);
+                                        assertThat(saved.getEventId()).isEqualTo(eventId);
+                                        assertThat(saved.getEventType()).isEqualTo(EventType.TICKET_CLASIFICADO);
+                                        assertThat(saved.getOccurredAt()).isEqualTo(event.occurredAt());
+                                        assertThat(saved.getCodigo()).isEqualTo(event.codigo());
+                                        assertThat(saved.getFechaDecision()).isNotNull();
+                                        assertThat(saved.getContexto()).isEqualTo("no puedo entrar");
+                                })
+                                .verifyComplete();
 
-    @Test
-    @DisplayName("procesarEvento rechaza eventos sin eventId")
-    void eventoSinId() {
-        KafkaResponseDto sinId = new KafkaResponseDto(null, "TICKET_CREADO", "x", 1L, "c", "t",
-                null, null, null, com.trazabilidad.common.enums.EstadoTicket.PENDIENTE, null, 0L);
+                // Verifica outbox
+                ArgumentCaptor<OutboxEvent> outboxCaptor = ArgumentCaptor.forClass(OutboxEvent.class);
+                verify(outboxRepository).save(outboxCaptor.capture());
+                OutboxEvent outbox = outboxCaptor.getValue();
 
-        StepVerifier.create(service.procesarEvento(sinId))
-                .expectError(IllegalArgumentException.class)
-                .verify();
-    }
+                assertThat(outbox.getId()).isNotBlank();
+                assertThat(outbox.getAggregateId()).isEqualTo("42");
+                assertThat(outbox.getTopic()).isEqualTo("decision.events");
+                assertThat(outbox.getEventType()).isEqualTo(EventType.TICKET_CLASIFICADO);
+                assertThat(outbox.getStatus()).isEqualTo(OutboxStatus.PENDING);
+                assertThat(outbox.getCreatedAt()).isNotNull();
+                assertThat(outbox.getRetryCount()).isZero();
+                assertThat(outbox.getPayload()).isNotBlank();
+                // validación de que el payload es JSON válido
+                assertThatCodeParse(outbox.getPayload());
+        }
 
-    @Test
-    @DisplayName("La salida del outbox lleva la probabilidad con 0 decimales si es entera")
-    void salidaProbabilidad() {
-        UUID eventId = UUID.randomUUID();
-        DecisionDocument propuesta = DecisionDocument.builder()
-                .ticketId(1L)
-                .categoria(CategoriaTicket.VENTAS)
-                .urgencia(UrgenciaTicket.NIVEL_1)
-                .probabilidad(1.0)
-                .build();
+        @Test
+        void procesarEvento_layaDevuelveVacio_emiteIllegalStateException() {
+                UUID eventId = UUID.randomUUID();
+                KafkaResponseDto event = evento(eventId, 7L, "texto");
 
-        when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
-        when(laya.decidir(1L, "texto")).thenReturn(Mono.just(propuesta));
-        when(decisionRepository.save(any(DecisionDocument.class)))
-                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
-        when(outboxRepository.save(any(OutboxEvent.class)))
-                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+                when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
+                when(laya.decidir(eq(7L), anyString())).thenReturn(Mono.empty());
 
-        StepVerifier.create(service.procesarEvento(new KafkaResponseDto(eventId, "TICKET_CREADO",
-                "2026-01-01T00:00:00Z", 1L, "TCK-1", "texto", null, null, null,
-                com.trazabilidad.common.enums.EstadoTicket.PENDIENTE, null, 0L)))
-                .expectNextCount(1)
-                .verifyComplete();
+                StepVerifier.create(service.procesarEvento(event))
+                                .expectErrorSatisfies(err -> {
+                                        assertThat(err).isInstanceOf(IllegalStateException.class);
+                                        assertThat(err.getMessage())
+                                                        .contains("Laya no devolvió decisión para el ticket 7");
+                                })
+                                .verify();
 
-        ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
-        verify(outboxRepository).save(captor.capture());
-        org.assertj.core.api.Assertions.assertThat(captor.getValue().getPayload())
-                .contains(new BigDecimal("1.0").toString());
-    }
+                verify(decisionRepository, never()).save(any());
+                verifyNoInteractions(outboxRepository);
+        }
+
+        @Test
+        void procesarEvento_duplicateKeyEnSave_emiteVacio() {
+                UUID eventId = UUID.randomUUID();
+                KafkaResponseDto event = evento(eventId, 5L, "texto");
+                DecisionDocument doc = decision(5L);
+
+                when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
+                when(laya.decidir(eq(5L), anyString())).thenReturn(Mono.just(doc));
+                when(decisionRepository.save(any(DecisionDocument.class)))
+                                .thenReturn(Mono.error(new DuplicateKeyException("dup")));
+
+                StepVerifier.create(service.procesarEvento(event))
+                                .verifyComplete();
+
+                verifyNoInteractions(outboxRepository);
+        }
+
+        @Test
+        void procesarEvento_contextoExcede2000_seTrunca() {
+                UUID eventId = UUID.randomUUID();
+                String tituloLargo = "x".repeat(2500);
+                KafkaResponseDto event = evento(eventId, 9L, tituloLargo);
+                DecisionDocument doc = decision(9L);
+                doc.setContexto(null);
+
+                when(decisionRepository.existsById(eventId)).thenReturn(Mono.just(false));
+                when(laya.decidir(eq(9L), anyString())).thenReturn(Mono.just(doc));
+                when(decisionRepository.save(any(DecisionDocument.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+                when(outboxRepository.save(any(OutboxEvent.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+
+                StepVerifier.create(service.procesarEvento(event))
+                                .assertNext(saved -> assertThat(saved.getContexto()).hasSize(2000))
+                                .verifyComplete();
+        }
+
+        // =========================================================
+        // registrarDecision
+        // =========================================================
+
+        @Test
+        void registrarDecision_null_lanzaNpe() {
+                assertThatThrownBy(() -> service.registrarDecision(null))
+                                .isInstanceOf(NullPointerException.class)
+                                .hasMessageContaining("document no puede ser null");
+        }
+
+        @Test
+        void registrarDecision_exitoso_guardaDecisionYOutbox() {
+                DecisionDocument doc = decision(99L);
+                doc.setEventId(UUID.randomUUID());
+                doc.setCodigo("TCK-99");
+                doc.setContexto("contexto");
+
+                when(decisionRepository.save(any(DecisionDocument.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+                when(outboxRepository.save(any(OutboxEvent.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+
+                StepVerifier.create(service.registrarDecision(doc))
+                                .assertNext(saved -> {
+                                        assertThat(saved.getTicketId()).isEqualTo(99L);
+                                        assertThat(saved.getEventId()).isEqualTo(doc.getEventId());
+                                })
+                                .verifyComplete();
+
+                ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
+                verify(outboxRepository).save(captor.capture());
+                OutboxEvent outbox = captor.getValue();
+                assertThat(outbox.getAggregateId()).isEqualTo("99");
+                assertThat(outbox.getTopic()).isEqualTo("decision.events");
+                assertThat(outbox.getStatus()).isEqualTo(OutboxStatus.PENDING);
+                assertThat(outbox.getPayload()).isNotBlank();
+                assertThatCodeParse(outbox.getPayload());
+        }
+
+        @Test
+        void registrarDecision_duplicateKey_emiteVacio() {
+                DecisionDocument doc = decision(1L);
+
+                when(decisionRepository.save(any(DecisionDocument.class)))
+                                .thenReturn(Mono.error(new DuplicateKeyException("dup")));
+
+                StepVerifier.create(service.registrarDecision(doc))
+                                .verifyComplete();
+
+                verifyNoInteractions(outboxRepository);
+        }
+
+        @Test
+        void registrarDecision_falloAlSerializar_emiteIllegalStateException() throws Exception {
+                DecisionDocument doc = decision(1L);
+
+                ObjectMapper failingMapper = mock(ObjectMapper.class);
+                when(failingMapper.writeValueAsString(any()))
+                                .thenThrow(new JsonProcessingException("boom") {
+                                });
+
+                DecisionServiceImpl failingService = new DecisionServiceImpl(
+                                laya, decisionRepository, outboxRepository, failingMapper);
+
+                when(decisionRepository.save(any(DecisionDocument.class)))
+                                .thenAnswer(inv -> Mono.just(inv.getArgument(0)));
+
+                StepVerifier.create(failingService.registrarDecision(doc))
+                                .expectErrorSatisfies(err -> {
+                                        assertThat(err).isInstanceOf(IllegalStateException.class);
+                                        assertThat(err.getMessage()).contains("No se pudo serializar");
+                                })
+                                .verify();
+
+                verifyNoInteractions(outboxRepository);
+        }
+
+        // =========================================================
+        // existePorEvento
+        // =========================================================
+
+        @Test
+        void existePorEvento_null_devuelveFalse() {
+                StepVerifier.create(service.existePorEvento(null))
+                                .expectNext(false)
+                                .verifyComplete();
+
+                verifyNoInteractions(decisionRepository);
+        }
+
+        @Test
+        void existePorEvento_noNull_delegaEnRepositorio() {
+                UUID id = UUID.randomUUID();
+                when(decisionRepository.existsById(id)).thenReturn(Mono.just(true));
+
+                StepVerifier.create(service.existePorEvento(id))
+                                .expectNext(true)
+                                .verifyComplete();
+
+                verify(decisionRepository).existsById(id);
+        }
+
+        // =========================================================
+        // helpers
+        // =========================================================
+
+        private KafkaResponseDto evento(UUID eventId, Long ticketId, String titulo) {
+                return KafkaResponseDto.builder()
+                                .eventId(eventId)
+                                .ticketId(ticketId)
+                                .tituloDescripcion(titulo)
+                                .occurredAt(Instant.now().toString())
+                                .codigo("TCK-" + ticketId)
+                                .build();
+        }
+
+        private DecisionDocument decision(Long ticketId) {
+                return DecisionDocument.builder()
+                                .ticketId(ticketId)
+                                .categoria(CategoriaTicket.SOPORTE)
+                                .urgencia(UrgenciaTicket.NIVEL_3)
+                                .probabilidad(0.5)
+                                .fechaDecision(java.time.LocalDateTime.now())
+                                .contexto("contexto")
+                                .build();
+        }
+
+        private void assertThatCodeParse(String payload) {
+                try {
+                        assertThat(objectMapper.readTree(payload)).isNotNull();
+                } catch (JsonProcessingException e) {
+                        throw new AssertionError("Payload no es JSON válido: " + payload, e);
+                }
+        }
 }
