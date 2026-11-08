@@ -2,7 +2,23 @@
 
 > Plataforma de microservicios que **clasifica y prioriza tickets de soporte** mediante un motor de decisiones local (Laya) y registra la vida completa de cada ticket —eventos, decisiones e historial de cambios— como una traza auditable y consultable.
 
-<p align="center"> <img alt="Java" src="https://img.shields.io/badge/Java-25-orange?style=flat-square&logo=openjdk&logoColor=white"> <img alt="Spring Boot" src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?style=flat-square&logo=springboot&logoColor=white"> <img alt="Spring Cloud" src="https://img.shields.io/badge/Spring_Cloud-2025.1.3-6DB33F?style=flat-square&logo=spring&logoColor=white"> <img alt="Apache Kafka" src="https://img.shields.io/badge/Kafka-4.2.2_(KRaft)-231F20?style=flat-square&logo=apachekafka&logoColor=white"> <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white"> <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-8.3_(rs0)-47A248?style=flat-square&logo=mongodb&logoColor=white"> </p> <p align="center"> <img alt="Maven" src="https://img.shields.io/badge/Maven-3.9.11-C71A36?style=flat-square&logo=apachemaven&logoColor=white"> <img alt="Docker" src="https://img.shields.io/badge/Docker-Compose_v2-2496ED?style=flat-square&logo=docker&logoColor=white"> <img alt="GraphQL" src="https://img.shields.io/badge/GraphQL-E10098?style=flat-square&logo=graphql&logoColor=white"> <img alt="JUnit 5" src="https://img.shields.io/badge/JUnit-5-25A162?style=flat-square&logo=junit5&logoColor=white"> <img alt="Testcontainers" src="https://img.shields.io/badge/Testcontainers-2.0.5-2496ED?style=flat-square&logo=testcontainers&logoColor=white"> <img alt="GitLab CI" src="https://img.shields.io/badge/GitLab_CI-SAST_+_Secrets-FC6D26?style=flat-square&logo=gitlab&logoColor=white"> </p>
+<p align="center">
+  <img alt="Java" src="https://img.shields.io/badge/Java-25-orange?style=flat-square&logo=openjdk&logoColor=white">
+  <img alt="Spring Boot" src="https://img.shields.io/badge/Spring_Boot-4.1.1-6DB33F?style=flat-square&logo=spring&logoColor=white">
+  <img alt="Spring Cloud" src="https://img.shields.io/badge/Spring_Cloud-2025.1.3-6DB33F?style=flat-square&logo=spring&logoColor=white">
+  <img alt="Apache Kafka" src="https://img.shields.io/badge/Apache_Kafka-4.2.2_KRaft-231F20?style=flat-square&logo=apachekafka&logoColor=white">
+  <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-8.3_rs0-47A248?style=flat-square&logo=mongodb&logoColor=white">
+</p>
+
+<p align="center">
+  <img alt="Maven" src="https://img.shields.io/badge/Maven-3.9.11-C71A36?style=flat-square&logo=apachemaven&logoColor=white">
+  <img alt="Docker" src="https://img.shields.io/badge/Docker-Compose_v2-2496ED?style=flat-square&logo=docker&logoColor=white">
+  <img alt="GraphQL" src="https://img.shields.io/badge/GraphQL-E10098?style=flat-square&logo=graphql&logoColor=white">
+  <img alt="JUnit 5" src="https://img.shields.io/badge/JUnit-5-25A162?style=flat-square&logo=junit5&logoColor=white">
+  <img alt="Testcontainers" src="https://img.shields.io/badge/Testcontainers-2.0.5-2496ED?style=flat-square&logo=testcontainers&logoColor=white">
+  <img alt="GitLab CI" src="https://img.shields.io/badge/GitLab_CI-SAST_and_Secrets-FC6D26?style=flat-square&logo=gitlab&logoColor=white">
+</p>
 
 ---
 
