@@ -8,7 +8,7 @@
   <img alt="Spring Cloud" src="https://img.shields.io/badge/Spring_Cloud-2025.1.3-6DB33F?style=flat-square&logo=spring&logoColor=white">
   <img alt="Apache Kafka" src="https://img.shields.io/badge/Apache_Kafka-4.2.2_KRaft-231F20?style=flat-square&logo=apachekafka&logoColor=white">
   <img alt="PostgreSQL" src="https://img.shields.io/badge/PostgreSQL-16-4169E1?style=flat-square&logo=postgresql&logoColor=white">
-  <img alt="MongoDB" src="https://img.shields.io/static/v1?label=MongoDB&message=8.3%20rs0&color=47A248&style=flat-square&logo=mongodb&logoColor=white">
+  <img alt="MongoDB" src="https://img.shields.io/badge/MongoDB-8.3-47A248?style=flat-square&logo=mongodb&logoColor=white">
 </p>
 
 <p align="center">
