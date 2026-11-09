@@ -8,6 +8,7 @@ import org.springframework.stereotype.Service;
 
 import com.decisiones.service.application.usecases.DecisionConsumer;
 import com.decisiones.service.application.usecases.DecisionService;
+import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EventType;
@@ -32,7 +33,7 @@ public class DecisionConsumerImpl implements DecisionConsumer {
     private static final Duration TIMEOUT_PROCESO = Duration.ofSeconds(180);
 
     private final DecisionService decisionService;
-    private final ObjectMapper objectMapper; // Inyecta ObjectMapper
+    private final ObjectMapper objectMapper;
 
     @Override
     @KafkaListener(topics = "${kafka.topics.ticket-events:tickets.events}", groupId = "${spring.kafka.consumer.group-id:decisiones-service-group}", containerFactory = "kafkaListenerContainerFactory")
@@ -44,7 +45,7 @@ public class DecisionConsumerImpl implements DecisionConsumer {
         }
 
         try {
-            KafkaResponseDto event = objectMapper.readValue(eventJson, KafkaResponseDto.class);
+            KafkaResponseDto event = parseEvento(eventJson);
 
             if (event.eventId() == null) {
                 log.warn("Evento sin eventId, se descarta");
@@ -66,5 +67,16 @@ public class DecisionConsumerImpl implements DecisionConsumer {
             log.error("Error procesando el evento: {}", e.getMessage(), e);
             acknowledgment.acknowledge(); // Confirmar para no bloquear la partición
         }
+    }
+
+    /**
+     * Tolera los dos formatos que puede haber en el topic:
+     *  - Objeto JSON:           {"codigo":"TCK-...", ...}
+     *  - String JSON envuelto:  "{\"codigo\":\"TCK-...\", ...}"  (doble encoding)
+     */
+    private KafkaResponseDto parseEvento(String eventJson) throws Exception {
+        JsonNode nodo = objectMapper.readTree(eventJson);
+        String jsonReal = nodo.isTextual() ? nodo.asText() : eventJson;
+        return objectMapper.readValue(jsonReal, KafkaResponseDto.class);
     }
 }
