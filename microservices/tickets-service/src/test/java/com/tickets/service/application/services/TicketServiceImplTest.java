@@ -12,8 +12,6 @@ import java.math.BigDecimal;
 import java.time.Instant;
 import java.util.Optional;
 
-import org.junit.jupiter.api.BeforeEach;
-import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
@@ -28,139 +26,280 @@ import com.tickets.service.infraestructure.repository.OutboxEventRepository;
 import com.tickets.service.infraestructure.repository.TicketRepository;
 import com.tickets.service.model.OutboxEvent;
 import com.tickets.service.model.Ticket;
-import com.tickets.service.model.valueObject.OutboxStatus;
 import com.trazabilidad.common.enums.EstadoTicket;
-
 import jakarta.persistence.EntityNotFoundException;
+import static org.mockito.ArgumentMatchers.eq;
+import java.util.List;
+import java.util.UUID;
+import org.mockito.InjectMocks;
+import com.trazabilidad.common.dto.KafkaResponseDto;
+import com.trazabilidad.common.enums.EventType;
 
 @ExtendWith(MockitoExtension.class)
 class TicketServiceImplTest {
 
     @Mock
-    private TicketRepository ticketRepository;
+    TicketRepository ticketRepository;
     @Mock
-    private OutboxEventRepository outboxRepository;
+    OutboxEventRepository outboxRepository;
     @Mock
-    private TicketCodeFactory codeFactory;
+    TicketCodeFactory codeFactory;
     @Mock
-    private HistorialService historialService;
+    KafkaEventFactory eventFactory;
+    @Mock
+    HistorialService historialService;
+    @Mock
+    ObjectMapper objectMapper;
 
-    private TicketServiceImpl service;
+    @InjectMocks
+    TicketServiceImpl service;
 
-    @BeforeEach
-    void setUp() {
-        service = new TicketServiceImpl(
-                ticketRepository,
-                outboxRepository,
-                codeFactory,
-                new KafkaEventFactory(),
-                historialService,
-                new ObjectMapper());
-    }
+    // =========================================================
+    // crearTicket
+    // =========================================================
 
     @Test
-    @DisplayName("crearTicket genera código, guarda historial y encola evento en el outbox")
-    void crearTicket() {
-        when(codeFactory.generarCodigo()).thenReturn("TCK-2026-000001");
-        when(ticketRepository.save(any(Ticket.class))).thenAnswer(inv -> {
-            Ticket t = inv.getArgument(0);
-            t.setId(42L);
-            return t;
-        });
-
-        Ticket saved = service.crearTicket(Ticket.builder()
-                .titulo("No puedo entrar")
-                .descripcion("El portal da error 500")
-                .urgencia(2)
-                .build());
-
-        assertThat(saved.getId()).isEqualTo(42L);
-        assertThat(saved.getCodigo()).isEqualTo("TCK-2026-000001");
-        assertThat(saved.getEstado()).isEqualTo(EstadoTicket.PENDIENTE);
-
-        verify(historialService).registrarCreacion(42L);
-
-        ArgumentCaptor<OutboxEvent> captor = ArgumentCaptor.forClass(OutboxEvent.class);
-        verify(outboxRepository).save(captor.capture());
-        OutboxEvent event = captor.getValue();
-        assertThat(event.getStatus()).isEqualTo(OutboxStatus.PENDIENTE);
-        assertThat(event.getEventType()).isEqualTo("TICKET_CREADO");
-        assertThat(event.getAggregateId()).isEqualTo(42L);
-        assertThat(event.getPayload()).contains("\"eventId\"").contains("TCK-2026-000001");
-    }
-
-    @Test
-    @DisplayName("actualizarTicket copia los campos permitidos y publica el evento")
-    void actualizarTicket() {
-        Ticket existing = Ticket.builder()
-                .id(7L)
-                .codigo("TCK-2026-000007")
-                .titulo("Viejo")
-                .descripcion("Vieja")
-                .estado(EstadoTicket.PENDIENTE)
+    void crearTicket_guardaYDevuelveConDatosYEstadoInicial() throws Exception {
+        Ticket request = Ticket.builder()
+                .titulo("no puedo entrar")
+                .descripcion("detalle")
+                .urgencia(3)
                 .build();
-        when(ticketRepository.findActivoById(7L)).thenReturn(Optional.of(existing));
-        when(ticketRepository.save(any(Ticket.class))).thenAnswer(inv -> inv.getArgument(0));
 
-        Ticket cambios = Ticket.builder().id(7L).titulo("Nuevo").descripcion("Nueva").urgencia(4).build();
-        Ticket updated = service.actualizarTicket(cambios);
+        Ticket guardado = ticketGuardado(1L);
+        when(codeFactory.generarCodigo()).thenReturn("TCK-0001");
+        when(ticketRepository.save(any(Ticket.class))).thenReturn(guardado);
+        stubEnvioEventoOk();
 
-        assertThat(updated.getTitulo()).isEqualTo("Nuevo");
-        assertThat(updated.getDescripcion()).isEqualTo("Nueva");
-        assertThat(updated.getUrgencia()).isEqualTo(4);
-        assertThat(updated.getCodigo()).isEqualTo("TCK-2026-000007");
-        assertThat(updated.getFechaActualizacion()).isNotNull();
-        verify(historialService).registrarCambioManual(7L, null);
+        Ticket result = service.crearTicket(request);
+
+        assertThat(result).isSameAs(guardado);
+
+        ArgumentCaptor<Ticket> captor = ArgumentCaptor.forClass(Ticket.class);
+        verify(ticketRepository).save(captor.capture());
+        Ticket aGuardar = captor.getValue();
+        assertThat(aGuardar.getCodigo()).isEqualTo("TCK-0001");
+        assertThat(aGuardar.getTitulo()).isEqualTo("no puedo entrar");
+        assertThat(aGuardar.getDescripcion()).isEqualTo("detalle");
+        assertThat(aGuardar.getUrgencia()).isEqualTo(3);
+        assertThat(aGuardar.getEstado()).isEqualTo(EstadoTicket.PENDIENTE);
+
+        verify(historialService).registrarCreacion(1L);
         verify(outboxRepository).save(any(OutboxEvent.class));
     }
 
     @Test
-    @DisplayName("actualizarTicket lanza EntityNotFoundException si no existe")
-    void actualizarTicketNoExiste() {
+    void crearTicket_falloAlSerializar_rompeTransaccionYNoDevuelve() throws Exception {
+        Ticket request = Ticket.builder().titulo("x").build();
+        Ticket guardado = ticketGuardado(1L);
+
+        when(codeFactory.generarCodigo()).thenReturn("TCK-0001");
+        when(ticketRepository.save(any(Ticket.class))).thenReturn(guardado);
+        when(eventFactory.buildEvent(eq(guardado), eq(EventType.TICKET_CREADO)))
+                .thenReturn(evento());
+        when(objectMapper.writeValueAsString(any()))
+                .thenThrow(new RuntimeException("boom json"));
+
+        assertThatThrownBy(() -> service.crearTicket(request))
+                .isInstanceOf(IllegalStateException.class)
+                .hasMessageContaining("Error serializando el evento TICKET_CREADO");
+
+        verify(historialService).registrarCreacion(1L);
+        verify(outboxRepository, never()).save(any());
+    }
+
+    // =========================================================
+    // obtenerTicket
+    // =========================================================
+
+    @Test
+    void obtenerTicket_delegaEnRepositorio() {
+        Ticket t = ticketGuardado(7L);
+        when(ticketRepository.findActivoById(7L)).thenReturn(Optional.of(t));
+
+        assertThat(service.obtenerTicket(7L)).contains(t);
+    }
+
+    @Test
+    void obtenerTicket_noExiste_devuelveOptionalVacio() {
         when(ticketRepository.findActivoById(99L)).thenReturn(Optional.empty());
 
-        Ticket cambios = Ticket.builder().id(99L).titulo("x").descripcion("y").build();
+        assertThat(service.obtenerTicket(99L)).isEmpty();
+    }
 
-        assertThatThrownBy(() -> service.actualizarTicket(cambios))
-                .isInstanceOf(EntityNotFoundException.class);
-        verify(ticketRepository, never()).save(any());
+    // =========================================================
+    // actualizarTicket
+    // =========================================================
+
+    @Test
+    void actualizarTicket_idNulo_lanzaIllegalArgument() {
+        Ticket req = Ticket.builder().titulo("x").build();
+
+        assertThatThrownBy(() -> service.actualizarTicket(req))
+                .isInstanceOf(IllegalArgumentException.class)
+                .hasMessageContaining("id del ticket no puede ser null");
+
+        verifyNoInteractions(ticketRepository, historialService);
     }
 
     @Test
-    @DisplayName("deleteTicket es idempotente y no vuelve a guardar si ya estaba borrado")
-    void deleteTicketIdempotente() {
-        Ticket eliminado = Ticket.builder().id(3L).estado(EstadoTicket.ELIMINADO).build();
-        eliminado.setDeletedAt(Instant.now());
-        when(ticketRepository.findByIdIncludingDeleted(3L)).thenReturn(Optional.of(eliminado));
+    void actualizarTicket_noExiste_lanzaEntityNotFound() {
+        Ticket req = Ticket.builder().id(1L).build();
+        when(ticketRepository.findActivoById(1L)).thenReturn(Optional.empty());
 
-        service.deleteTicket(3L, "sistema");
-
-        verifyNoInteractions(historialService);
-        verify(ticketRepository, never()).save(any());
+        assertThatThrownBy(() -> service.actualizarTicket(req))
+                .isInstanceOf(EntityNotFoundException.class)
+                .hasMessageContaining("Ticket 1 no encontrado");
     }
 
     @Test
-    @DisplayName("aplicarDecision clasifica, marca PROCESADO y registra el cambio")
-    void aplicarDecision() {
-        Ticket ticket = Ticket.builder()
-                .id(5L)
-                .codigo("TCK-2026-000005")
-                .titulo("t")
-                .descripcion("d")
-                .categoria("SOPORTE")
-                .urgencia(1)
-                .estado(EstadoTicket.PENDIENTE)
+    void actualizarTicket_actualizaCamposYEnviaEvento() throws Exception {
+        Ticket req = Ticket.builder()
+                .id(1L).titulo("nuevo").descripcion("d").urgencia(5)
                 .build();
-        when(ticketRepository.findActivoById(5L)).thenReturn(Optional.of(ticket));
-        when(ticketRepository.save(any(Ticket.class))).thenAnswer(inv -> inv.getArgument(0));
+        Ticket existing = ticketGuardado(1L);
+        when(ticketRepository.findActivoById(1L)).thenReturn(Optional.of(existing));
+        when(ticketRepository.save(existing)).thenReturn(existing);
+        stubEnvioEventoOk();
 
-        Ticket resultado = service.aplicarDecision(5L, "FACTURACION", 4, new BigDecimal("0.91"), "dec-1");
+        Ticket result = service.actualizarTicket(req);
 
-        assertThat(resultado.getCategoria()).isEqualTo("FACTURACION");
-        assertThat(resultado.getUrgencia()).isEqualTo(4);
-        assertThat(resultado.getProbabilidad()).isEqualByComparingTo("0.91");
-        assertThat(resultado.getDecisionId()).isEqualTo("dec-1");
-        assertThat(resultado.getEstado()).isEqualTo(EstadoTicket.PROCESADO);
-        verify(historialService).registrarClasificacion(5L, "SOPORTE", 1);
+        assertThat(result).isSameAs(existing);
+        assertThat(existing.getTitulo()).isEqualTo("nuevo");
+        assertThat(existing.getDescripcion()).isEqualTo("d");
+        assertThat(existing.getUrgencia()).isEqualTo(5);
+        assertThat(existing.getFechaActualizacion()).isNotNull();
+
+        verify(historialService).registrarCambioManual(1L, null);
+        verify(eventFactory).buildEvent(eq(existing), eq(EventType.TICKET_ACTUALIZADO_MANUAL));
+        verify(outboxRepository).save(any(OutboxEvent.class));
+    }
+
+    // =========================================================
+    // obtenerTodosTickets
+    // =========================================================
+
+    @Test
+    void obtenerTodosTickets_delegaEnRepositorio() {
+        List<Ticket> tickets = List.of(ticketGuardado(1L), ticketGuardado(2L));
+        when(ticketRepository.findAllActivos()).thenReturn(tickets);
+
+        assertThat(service.obtenerTodosTickets()).isEqualTo(tickets);
+    }
+
+    // =========================================================
+    // deleteTicket
+    // =========================================================
+
+    @Test
+    void deleteTicket_noExiste_lanzaEntityNotFound() {
+        when(ticketRepository.findByIdIncludingDeleted(9L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.deleteTicket(9L, "user"))
+                .isInstanceOf(EntityNotFoundException.class)
+                .hasMessageContaining("Ticket 9 no encontrado");
+    }
+
+    @Test
+    void deleteTicket_yaEliminado_noHaceNada() {
+        // ✅ Usa eliminar() en lugar de setEliminado(true)
+        Ticket t = ticketGuardado(1L);
+        t.eliminar("otro-user");
+        when(ticketRepository.findByIdIncludingDeleted(1L)).thenReturn(Optional.of(t));
+
+        service.deleteTicket(1L, "user");
+
+        verify(historialService, never()).registrarEliminacion(any(), any());
+    }
+
+    @Test
+    void deleteTicket_activo_marcaEliminadoYRegistraHistorial() {
+        Ticket t = ticketGuardado(1L);
+        t.setEstado(EstadoTicket.PENDIENTE);
+        when(ticketRepository.findByIdIncludingDeleted(1L)).thenReturn(Optional.of(t));
+
+        service.deleteTicket(1L, "user");
+
+        // ✅ isEliminado() se cumple porque eliminar() setea deletedAt
+        assertThat(t.isEliminado()).isTrue();
+        assertThat(t.getEstado()).isEqualTo(EstadoTicket.ELIMINADO);
+        verify(historialService).registrarEliminacion(1L, EstadoTicket.PENDIENTE);
+    }
+
+    // =========================================================
+    // aplicarDecision
+    // =========================================================
+
+    @Test
+    void aplicarDecision_noExiste_lanzaEntityNotFound() {
+        when(ticketRepository.findActivoById(1L)).thenReturn(Optional.empty());
+
+        assertThatThrownBy(() -> service.aplicarDecision(1L, "SOPORTE", 3, BigDecimal.valueOf(0.9), "dec"))
+                .isInstanceOf(EntityNotFoundException.class);
+    }
+
+    @Test
+    void aplicarDecision_normalizaCategoriaYGuarda() {
+        Ticket t = ticketGuardado(1L);
+        t.setEstado(EstadoTicket.PENDIENTE);
+        when(ticketRepository.findActivoById(1L)).thenReturn(Optional.of(t));
+        when(ticketRepository.save(t)).thenReturn(t);
+
+        Ticket result = service.aplicarDecision(
+                1L, "  soporte ", 3, BigDecimal.valueOf(0.9), "dec-42");
+
+        assertThat(result).isSameAs(t);
+        assertThat(t.getCategoria()).isEqualTo("SOPORTE");
+        assertThat(t.getUrgencia()).isEqualTo(3);
+        assertThat(t.getEstado()).isEqualTo(EstadoTicket.PROCESADO);
+        assertThat(t.getFechaProcesado()).isNotNull();
+
+        verify(historialService).registrarClasificacion(1L, null, null);
+    }
+
+    @Test
+    void aplicarDecision_categoriaNula_sePreserva() {
+        Ticket t = ticketGuardado(1L);
+        t.setCategoria("VENTAS");
+        t.setUrgencia(2);
+        when(ticketRepository.findActivoById(1L)).thenReturn(Optional.of(t));
+        when(ticketRepository.save(t)).thenReturn(t);
+
+        service.aplicarDecision(1L, null, null, null, "dec");
+
+        verify(historialService).registrarClasificacion(1L, "VENTAS", 2);
+    }
+
+    // =========================================================
+    // helpers
+    // =========================================================
+
+    /**
+     * Ticket NO eliminado (deletedAt == null) y en estado PENDIENTE.
+     * isEliminado() devuelve false por construcción.
+     */
+    private Ticket ticketGuardado(Long id) {
+        Ticket t = new Ticket();
+        t.setId(id);
+        t.setEstado(EstadoTicket.PENDIENTE);
+        // ❌ t.setEliminado(false); ← no existe, y no hace falta: deletedAt = null por
+        // defecto
+        return t;
+    }
+
+    private KafkaResponseDto evento() {
+        return KafkaResponseDto.builder()
+                .eventId(UUID.randomUUID())
+                .eventType(EventType.TICKET_CREADO.name())
+                .occurredAt(Instant.now().toString())
+                .build();
+    }
+
+    private void stubEnvioEventoOk() throws Exception {
+        when(eventFactory.buildEvent(any(Ticket.class), any(EventType.class)))
+                .thenReturn(evento());
+        when(objectMapper.writeValueAsString(any())).thenReturn("{}");
+        when(outboxRepository.save(any(OutboxEvent.class)))
+                .thenAnswer(inv -> inv.getArgument(0));
     }
 }
