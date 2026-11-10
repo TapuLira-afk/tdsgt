@@ -7,7 +7,6 @@ import static org.mockito.Mockito.*;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
-import java.util.List;
 
 import org.bson.Document;
 import org.junit.jupiter.api.Test;

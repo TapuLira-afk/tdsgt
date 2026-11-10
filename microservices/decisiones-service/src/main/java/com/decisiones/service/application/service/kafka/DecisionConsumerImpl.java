@@ -36,7 +36,10 @@ public class DecisionConsumerImpl implements DecisionConsumer {
     private final ObjectMapper objectMapper;
 
     @Override
-    @KafkaListener(topics = "${kafka.topics.ticket-events:tickets.events}", groupId = "${spring.kafka.consumer.group-id:decisiones-service-group}", containerFactory = "kafkaListenerContainerFactory")
+    @KafkaListener(
+        topics = "${kafka.topics.ticket-events:tickets.events}", 
+        groupId = "${spring.kafka.consumer.group-id:decisiones-service-group}", 
+        containerFactory = "kafkaListenerContainerFactory")
     public void onEvent(String eventJson, Acknowledgment acknowledgment) {
         if (eventJson == null || eventJson.isBlank()) {
             log.warn("Evento vacío, se descarta");

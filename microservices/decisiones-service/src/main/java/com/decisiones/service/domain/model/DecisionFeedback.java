@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import com.decisiones.service.domain.valueobject.CategoriaTicket;
 import com.decisiones.service.graphql.codegen.MotivoCorreccionTO;
 
 import java.time.LocalDateTime;
@@ -31,7 +32,7 @@ public class DecisionFeedback {
     private Long ticketId;
 
     /** Snapshot de lo que predijo Laya (nombre del enum). */
-    private String categoriaPredicha;
+    private CategoriaTicket categoriaPredicha;
 
     /** Confianza reportada por Laya, necesaria para calcular el ECE. */
     private Double probabilidadPredicha;
@@ -39,7 +40,7 @@ public class DecisionFeedback {
     private Integer urgenciaPredicha;
 
     /** Etiqueta real según el empleado. Null si solo confirma acierto. */
-    private String categoriaCorrecta;
+    private CategoriaTicket categoriaCorrecta;
 
     private Integer urgenciaCorrecta;
 
