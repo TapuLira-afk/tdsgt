@@ -24,6 +24,14 @@ enum Event {
   TICKET_ACTUALIZADO_MANUAL
 }
 
+enum MotivoCorreccion {
+    NO_ES_MI_DEPARTAMENTO,       
+    FALTA_INFORMACION,            
+    DUPLICADO,                    
+    MAL_CLASIFICADO_POR_TEXTO,    
+    URGENCIA_INCORRECTA,          
+    OTRO                          
+}
 """
 Decisión tomada por el motor Laya sobre un ticket.
 """
