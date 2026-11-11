@@ -6,4 +6,5 @@ import com.trazabilidad.common.dto.KafkaResponseDto;
 
 public interface TicketConsumerService {
     void onEvent(KafkaResponseDto event, Acknowledgment ack);
+
 }

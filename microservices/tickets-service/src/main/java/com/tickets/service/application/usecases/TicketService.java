@@ -23,4 +23,6 @@ public interface TicketService {
      */
     Ticket aplicarDecision(Long ticketId, String categoria, Integer urgencia, BigDecimal probabilidad,
             String decisionId);
+
+    void aplicarCorreccion(Long ticketId, String nuevaCategoria, Integer nuevaUrgencia, String decisionId);
 }

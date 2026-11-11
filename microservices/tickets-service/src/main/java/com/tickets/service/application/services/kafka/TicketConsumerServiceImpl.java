@@ -39,12 +39,11 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
             EventType.TICKET_CLASIFICADO,
             EventType.TICKET_PROCESADO,
             EventType.TICKET_ERROR,
-            EventType.TICKET_ACTUALIZADO_MANUAL);
+            EventType.TICKET_ACTUALIZADO_MANUAL,
+            EventType.TICKET_CORREGIDO // <-- AÑADIDO
+    );
 
-    @KafkaListener(
-            topics = "${kafka.topics.decision-events:decision.events}",
-            groupId = "${spring.kafka.consumer.group-id:tickets-service-group}",
-            containerFactory = "kafkaListenerContainerFactory")
+    @KafkaListener(topics = "${kafka.topics.decision-events:decision.events}", groupId = "${spring.kafka.consumer.group-id:tickets-service-group}", containerFactory = "kafkaListenerContainerFactory")
     @Transactional
     public void onEvent(KafkaResponseDto event, Acknowledgment ack) {
 
@@ -83,6 +82,10 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
                 case TICKET_PROCESADO -> notificarProcesado(event);
                 case TICKET_ERROR -> alertarError(event);
                 case TICKET_ACTUALIZADO_MANUAL -> notificarCambioManual(event);
+                case TICKET_CORREGIDO -> { // <-- NUEVO CASO
+                    aplicarCorreccion(event);
+                    notificarCorreccion(event);
+                }
                 default -> log.warn("⚠️  Tipo no manejado: {}", tipo);
             }
 
@@ -124,6 +127,22 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
         }
     }
 
+    // --- NUEVO MÉTODO: Lógica de la corrección ---
+    private void aplicarCorreccion(KafkaResponseDto event) {
+        if (event.ticketId() == null) {
+            throw new IllegalArgumentException("Evento sin ticketId: " + event.eventId());
+        }
+
+        // Delegamos la actualización al TicketService.
+        // Le pasamos la nueva categoría y urgencia (que ya vienen en el evento como los
+        // valores corregidos).
+        ticketService.aplicarCorreccion(
+                event.ticketId(),
+                event.categoria(),
+                event.urgencia(),
+                event.decisionId());
+    }
+
     private void notificarClasificacion(KafkaResponseDto event) {
         log.info("🏷️  [NOTIFICACIÓN] Ticket {} clasificado como {} (urgencia {})",
                 event.codigo(), event.categoria(), event.urgencia());
@@ -139,5 +158,11 @@ public class TicketConsumerServiceImpl implements TicketConsumerService {
 
     private void notificarCambioManual(KafkaResponseDto event) {
         log.info("✏️  [NOTIFICACIÓN] Ticket {} actualizado manualmente", event.codigo());
+    }
+
+    // --- NUEVO MÉTODO: Notificación de corrección ---
+    private void notificarCorreccion(KafkaResponseDto event) {
+        log.info("🔁 [NOTIFICACIÓN] Ticket {} corregido manualmente a categoría {} (urgencia {})",
+                event.codigo(), event.categoria(), event.urgencia());
     }
 }

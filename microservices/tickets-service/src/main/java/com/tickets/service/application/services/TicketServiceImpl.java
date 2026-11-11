@@ -79,6 +79,7 @@ public class TicketServiceImpl implements TicketService {
 
         Ticket guardado = ticketRepository.save(existing);
 
+        // Nota: Aquí también tendrías que pasar un Long si lo tuvieras, o null
         historialService.registrarCambioManual(ticket.getId(), null);
         enviarEvento(guardado, EventType.TICKET_ACTUALIZADO_MANUAL);
 
@@ -118,8 +119,6 @@ public class TicketServiceImpl implements TicketService {
         String categoriaAnterior = ticket.getCategoria();
         Integer urgenciaAnterior = ticket.getUrgencia();
 
-        // El contrato Kafka transporta la categoría como valor; se normaliza al
-        // nombre del enum para que la API REST sea consistente (SOPORTE, VENTAS, ...).
         String categoriaNormalizada = categoria == null ? null : categoria.trim().toUpperCase(java.util.Locale.ROOT);
 
         ticket.clasificar(categoriaNormalizada, urgencia, probabilidad, decisionId);
@@ -129,6 +128,50 @@ public class TicketServiceImpl implements TicketService {
         historialService.registrarClasificacion(ticketId, categoriaAnterior, urgenciaAnterior);
 
         return guardado;
+    }
+
+    // =======================================================================
+    // NUEVO MÉTODO: Aplicar Corrección Manual
+    // =======================================================================
+    @Override
+    @Transactional
+    public void aplicarCorreccion(Long ticketId, String nuevaCategoria, Integer nuevaUrgencia, String decisionId) {
+        log.info("Aplicando corrección en TicketService para el ticket {}", ticketId);
+
+        Ticket ticket = ticketRepository.findActivoById(ticketId)
+                .orElseThrow(() -> new EntityNotFoundException("Ticket " + ticketId + " no encontrado"));
+
+        String categoriaAnterior = ticket.getCategoria();
+        Integer urgenciaAnterior = ticket.getUrgencia();
+
+        // Normalizamos la nueva categoría para mantener la consistencia (SOPORTE,
+        // VENTAS, etc.)
+        String categoriaNormalizada = nuevaCategoria == null ? null
+                : nuevaCategoria.trim().toUpperCase(java.util.Locale.ROOT);
+
+        // Actualizamos los campos del ticket
+        ticket.setCategoria(categoriaNormalizada);
+        if (nuevaUrgencia != null) {
+            ticket.setUrgencia(nuevaUrgencia);
+        }
+
+        // Actualizamos la fecha y el ID de la decisión (para trazabilidad)
+        ticket.setFechaActualizacion(Instant.now());
+        if (decisionId != null) {
+            ticket.setDecisionId(decisionId);
+        }
+
+        // Guardamos en base de datos
+        ticketRepository.save(ticket);
+
+        // CORREGIDO AQUÍ: El segundo parámetro es Long (operadorId), pasamos null
+        // porque la corrección viene de un proceso asíncrono.
+        historialService.registrarCambioManual(ticketId, null);
+
+        log.info("Ticket {} corregido. Categoría: {} -> {}, Urgencia: {} -> {}",
+                ticketId, categoriaAnterior, categoriaNormalizada, urgenciaAnterior, nuevaUrgencia);
+
+        // NOTA: No emitimos otro evento TICKET_CORREGIDO aquí para evitar bucles.
     }
 
     /**

@@ -8,6 +8,7 @@ import org.springframework.data.annotation.Id;
 import org.springframework.data.mongodb.core.index.Indexed;
 import org.springframework.data.mongodb.core.mapping.Document;
 
+import com.decisiones.service.application.exception.ValidacionException;
 import com.decisiones.service.domain.valueobject.CategoriaTicket;
 import com.decisiones.service.graphql.codegen.MotivoCorreccionTO;
 
@@ -21,59 +22,84 @@ import java.util.UUID;
 @AllArgsConstructor
 public class DecisionFeedback {
 
-    /** ObjectId autogenerado por Mongo. */
     @Id
     private String id;
 
-    /** Enlaza con {@code DecisionDocument.eventId}. */
     @Indexed(name = "idx_feedback_event")
     private UUID eventId;
 
     private Long ticketId;
 
-    /** Snapshot de lo que predijo Laya (nombre del enum). */
     private CategoriaTicket categoriaPredicha;
 
-    /** Confianza reportada por Laya, necesaria para calcular el ECE. */
     private Double probabilidadPredicha;
 
     private Integer urgenciaPredicha;
 
-    /** Etiqueta real según el empleado. Null si solo confirma acierto. */
     private CategoriaTicket categoriaCorrecta;
 
     private Integer urgenciaCorrecta;
 
-    /** {@code true} = confirmado acierto; {@code false} = corrección. */
     @Indexed(name = "idx_feedback_correct")
     private Boolean esCorrecta;
 
     private MotivoCorreccionTO motivoCodigo;
 
-    /** Obligatorio cuando {@code esCorrecta = false}. */
     private String motivo;
 
-    /** Texto del ticket en el momento de la decisión (para exportación a CSV). */
     private String contexto;
 
-    /** Identificador del empleado que revisa. */
     private String empleadoId;
 
     @Indexed(name = "idx_feedback_fecha")
     private LocalDateTime fechaFeedback;
 
     /**
-     * Invariante de dominio que en SQL era un CHECK constraint.
-     * Se invoca en {@code FeedbackService} antes de persistir.
+     * Invariante de dominio. Se invoca en FeedbackServiceImpl antes de persistir.
+     *
+     * <ul>
+     * <li>Confirmación (esCorrecta=true): sin categoría, sin motivo, sin
+     * motivoCodigo.</li>
+     * <li>Corrección (esCorrecta=false): requiere categoría y motivoCodigo;
+     * motivo libre obligatorio solo si motivoCodigo = OTRO.</li>
+     * </ul>
      */
     public void validarCoherencia() {
-        if (Boolean.TRUE.equals(esCorrecta) && categoriaCorrecta != null) {
-            throw new IllegalStateException(
-                    "Confirmación no debe llevar categoriaCorrecta");
+        if (esCorrecta == null) {
+            throw new ValidacionException("esCorrecta es obligatorio");
         }
-        if (Boolean.FALSE.equals(esCorrecta) && categoriaCorrecta == null) {
-            throw new IllegalStateException(
-                    "Corrección requiere categoriaCorrecta");
+
+        if (Boolean.TRUE.equals(esCorrecta)) {
+            if (categoriaCorrecta != null) {
+                throw new ValidacionException(
+                        "Confirmación no debe llevar categoriaCorrecta");
+            }
+            if (urgenciaCorrecta != null) {
+                throw new ValidacionException(
+                        "Confirmación no debe llevar urgenciaCorrecta");
+            }
+            if (motivoCodigo != null) {
+                throw new ValidacionException(
+                        "Confirmación no debe llevar motivoCodigo");
+            }
+            if (motivo != null && !motivo.isBlank()) {
+                throw new ValidacionException(
+                        "Confirmación no debe llevar motivo; use esCorrecta=false para corregir");
+            }
+            return;
+        }
+
+        // esCorrecta == false → corrección
+        if (categoriaCorrecta == null) {
+            throw new ValidacionException("Corrección requiere categoriaCorrecta");
+        }
+        if (motivoCodigo == null) {
+            throw new ValidacionException("Corrección requiere motivoCodigo");
+        }
+        if (motivoCodigo == MotivoCorreccionTO.OTRO
+                && (motivo == null || motivo.isBlank())) {
+            throw new ValidacionException(
+                    "motivo es obligatorio cuando motivoCodigo = OTRO");
         }
     }
 }

@@ -14,7 +14,8 @@ public enum EventType {
     TICKET_CLASIFICADO("Ticket clasificado por la IA"),
     TICKET_PROCESADO("Ticket procesado"),
     TICKET_ERROR("Ticket en error"),
-    TICKET_ACTUALIZADO_MANUAL("Ticket actualizado manualmente");
+    TICKET_ACTUALIZADO_MANUAL("Ticket actualizado manualmente"),
+    TICKET_CORREGIDO("Ticket corregido");
 
     private final String descripcion;
 

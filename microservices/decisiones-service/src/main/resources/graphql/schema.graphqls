@@ -22,6 +22,7 @@ enum Event {
   TICKET_PROCESADO
   TICKET_ERROR
   TICKET_ACTUALIZADO_MANUAL
+  TICKET_CORREGIDO
 }
 
 enum MotivoCorreccion {
