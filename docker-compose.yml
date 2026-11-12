@@ -1,12 +1,12 @@
 services:
-  eureka-server:
-    build:
-      context: .
-      dockerfile: microservices/eureka-server/Dockerfile
-    ports:
-      - "8761:8761"
-    networks:
-      - microservice-network
+  # eureka-server:
+  #   build:
+  #     context: .
+  #     dockerfile: microservices/eureka-server/Dockerfile
+  #   ports:
+  #     - "8761:8761"
+  #   networks:
+  #     - microservice-network
 
   tickets_bd:
     image: postgres:16

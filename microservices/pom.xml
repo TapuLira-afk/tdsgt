@@ -19,7 +19,6 @@
         <module>common</module>
         <module>tickets-service</module>
         <module>decisiones-service</module>
-        <module>eureka-server</module>
     </modules>
 
     <properties>
