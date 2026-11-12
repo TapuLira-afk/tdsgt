@@ -25,10 +25,6 @@
 
 ```mermaid
 flowchart TB
-    subgraph DISC["🔍 Descubrimiento"]
-        E[("eureka-server<br/>:8761")]
-    end
-
     subgraph MS["⚙️ Microservicios"]
         T["tickets-service<br/>REST · :8081"]
         D["decisiones-service<br/>GraphQL + REST · :8082"]
@@ -49,20 +45,17 @@ flowchart TB
     T ==>|produce/consume<br/>tickets.events| K
     D ==>|consume/produce<br/>decision.events| K
     D -->|HTTP| L
-    T -.->|registro| E
-    D -.->|registro| E
 
     classDef svc fill:#e3f2fd,stroke:#1976d2,color:#0d47a1
     classDef db fill:#e8f5e9,stroke:#388e3c,color:#1b5e20
     classDef infra fill:#fff3e0,stroke:#f57c00,color:#e65100
     class T,D svc
-    class PG,MG,E db
+    class PG,MG db
     class K,L infra
 ```
 
 - **tickets-service** es un API **solo REST**.
 - **decisiones-service** expone **GraphQL** (interfaz principal) **y REST** (interfaz secundaria).
-- Todos los servicios Java se registran en **Eureka**.
 
 ---
 
@@ -96,7 +89,6 @@ tdsgt/
 ├── secrets/                  # Contraseñas dev y keyfile (docker secrets)
 └── microservices/
     ├── common/               # DTOs y enums compartidos (EventType, EstadoTicket, KafkaResponseDto)
-    ├── eureka-server/        # Descubrimiento de servicios (:8761)
     ├── tickets-service/      # CRUD de tickets + historial (REST)
     └── decisiones-service/   # Clasificación con Laya (GraphQL + REST)
 ```
@@ -107,7 +99,6 @@ tdsgt/
 
 | Servicio | Puerto | Persistencia | Interfaz | Rol |
 | --- | --- | --- | --- | --- |
-| `eureka-server` | `8761` | — | HTTP | Registro y descubrimiento de servicios |
 | `tickets-service` | `8081` | PostgreSQL `tickets_bd` | **REST** | CRUD de tickets, historial, productor/consumidor de eventos |
 | `decisiones-service` | `8082` | MongoDB `decision_db` | **GraphQL** (principal) + **REST** | Clasificación con Laya y persistencia de decisiones |
 | `tickets_bd` | `5432` | — | TCP | Persistencia relacional |
@@ -198,7 +189,6 @@ docker compose ps        # esperar a que todos los servicios queden healthy
 
 | Recurso | URL |
 | --- | --- |
-| 🔍 Panel Eureka | <http://localhost:8761> |
 | 📘 Swagger UI (tickets) | <http://localhost:8081/swagger-ui.html> |
 | 📄 OpenAPI JSON (tickets) | <http://localhost:8081/api-docs> |
 | 🎮 GraphiQL (decisiones) | <http://localhost:8082/graphiql> |
@@ -411,7 +401,6 @@ curl -s -X POST http://localhost:8082/api/decisions/analizar \
 | `KAFKA_BOOTSTRAP_SERVERS` | `kafka:9092` | ambos servicios |
 | `LAYA_BASE_URL` | `http://laya:8765` | `decisiones-service` |
 | `LAYA_MODE` | `client` | `decisiones-service` |
-| `EUREKA_CLIENT_SERVICEURL_DEFAULTZONE` | `http://eureka-server:8761/eureka/` | todos los Java |
 
 **Detalles de integración**
 
