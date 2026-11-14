@@ -1,13 +1,4 @@
 services:
-  # eureka-server:
-  #   build:
-  #     context: .
-  #     dockerfile: microservices/eureka-server/Dockerfile
-  #   ports:
-  #     - "8761:8761"
-  #   networks:
-  #     - microservice-network
-
   tickets_bd:
     image: postgres:16
     restart: unless-stopped
@@ -113,9 +104,7 @@ services:
       - "8081:8081"
     environment:
       SPRING_APPLICATION_NAME: tickets-service
-      EUREKA_CLIENT_SERVICE_URL_DEFAULTZONE: http://eureka-server:8761/eureka/
       JAVA_TOOL_OPTIONS: "-Xms512m -Xmx2g"
-      EUREKA_DEFAULT_ZONE: "http://eureka-server:8761/eureka/"
       SPRING_DATASOURCE_URL: jdbc:postgresql://tickets_bd:5432/tickets_bd
       SPRING_DATASOURCE_USERNAME: tapulira
       SPRING_DATASOURCE_PASSWORD_FILE: /run/secrets/db_tickets_password
@@ -124,8 +113,6 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
-      eureka-server:
-        condition: service_started
       tickets_bd:
         condition: service_healthy
     secrets:
@@ -144,7 +131,6 @@ services:
       SPRING_CONFIG_IMPORT: "optional:configtree:/run/secrets/"
       SPRING_DATA_MONGODB_URI: "mongodb://tapulira:$${db_decision_password}@decision_db:27017/decision_db?authSource=admin&directConnection=true"
       SPRING_KAFKA_BOOTSTRAP_SERVERS: kafka:9092
-      EUREKA_DEFAULT_ZONE: "http://eureka-server:8761/eureka/"
       LAYA_BASE_URL: "http://laya:8765"
       LAYA_PRELOAD_ENABLED: "false"
       LAYA_MODE: "client"
@@ -152,8 +138,6 @@ services:
     depends_on:
       kafka:
         condition: service_healthy
-      eureka-server:
-        condition: service_started
       decision_db:
         condition: service_healthy
       laya:
