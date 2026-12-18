@@ -6,7 +6,7 @@ import java.util.Optional;
 
 import org.springframework.stereotype.Service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.tickets.service.application.usecases.HistorialService;
 import com.tickets.service.application.usecases.TicketCodeFactory;
 import com.tickets.service.application.usecases.TicketService;
@@ -35,7 +35,7 @@ public class TicketServiceImpl implements TicketService {
     private final TicketCodeFactory codeFactory;
     private final KafkaEventFactory eventFactory;
     private final HistorialService historialService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     @Override
     @Transactional
@@ -187,7 +187,7 @@ public class TicketServiceImpl implements TicketService {
                     .aggregateType("TICKET")
                     .aggregateId(ticket.getId())
                     .eventType(tipo.name())
-                    .payload(objectMapper.writeValueAsString(evento))
+                    .payload(jsonMapper.writeValueAsString(evento))
                     .status(OutboxStatus.PENDIENTE)
                     .createdAt(Instant.now())
                     .build();

@@ -129,9 +129,9 @@ public class GlobalExceptionHandler {
         }
 
         // --- ERROR DE SERIALIZACIÓN JACKSON (payload del outbox, etc.) ---
-        @ExceptionHandler(com.fasterxml.jackson.core.JsonProcessingException.class)
+        @ExceptionHandler(tools.jackson.core.JacksonException.class)
         public ResponseEntity<ApiRestError> handleJsonProcessing(
-                        com.fasterxml.jackson.core.JsonProcessingException ex, HttpServletRequest request) {
+                        tools.jackson.core.JacksonException ex, HttpServletRequest request) {
 
                 log.error("JSON processing error at {}: {}", request.getRequestURI(), ex.getMessage(), ex);
 

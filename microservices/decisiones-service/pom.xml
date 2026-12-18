@@ -74,12 +74,6 @@
 			<version>${reactor-kafka.version}</version>
 		</dependency>
 
-		<!-- ===== Spring Cloud ===== -->
-		<!-- <dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
-		</dependency> -->
-
 		<!-- ===== OpenAPI REACTIVO (WebFlux) ===== -->
 		<dependency>
 			<groupId>org.springdoc</groupId>

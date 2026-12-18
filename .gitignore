@@ -23,3 +23,10 @@
 hs_err_pid*
 replay_pid*
 secrets/*
+
+# Build outputs and local Docker Buildx state
+target/
+.build/
+
+# Figma Make / Code Layers (local)
+.figma/

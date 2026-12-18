@@ -1,5 +1,0 @@
-#!/bin/sh
-set -eu
-for app in tickets-frontend decisiones-frontend; do
-  (cd "$app" && npm ci --no-audit --no-fund)
-done

@@ -4,7 +4,6 @@ WORKDIR /app
 
 COPY microservices/pom.xml .
 COPY microservices/common             ./common
-COPY microservices/eureka-server      ./eureka-server
 COPY microservices/tickets-service    ./tickets-service
 COPY microservices/decisiones-service ./decisiones-service
 

@@ -1,8 +1,0 @@
-.git
-.gitignore
-.build
-**/target
-frontend
-secrets
-README.md
-.vscode

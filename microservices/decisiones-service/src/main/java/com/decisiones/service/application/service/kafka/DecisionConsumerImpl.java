@@ -8,8 +8,8 @@ import org.springframework.stereotype.Service;
 
 import com.decisiones.service.application.usecases.DecisionConsumer;
 import com.decisiones.service.application.usecases.DecisionService;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.json.JsonMapper;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EventType;
 
@@ -33,7 +33,7 @@ public class DecisionConsumerImpl implements DecisionConsumer {
     private static final Duration TIMEOUT_PROCESO = Duration.ofSeconds(180);
 
     private final DecisionService decisionService;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     @Override
     @KafkaListener(
@@ -78,8 +78,8 @@ public class DecisionConsumerImpl implements DecisionConsumer {
      *  - String JSON envuelto:  "{\"codigo\":\"TCK-...\", ...}"  (doble encoding)
      */
     private KafkaResponseDto parseEvento(String eventJson) throws Exception {
-        JsonNode nodo = objectMapper.readTree(eventJson);
+        JsonNode nodo = jsonMapper.readTree(eventJson);
         String jsonReal = nodo.isTextual() ? nodo.asText() : eventJson;
-        return objectMapper.readValue(jsonReal, KafkaResponseDto.class);
+        return jsonMapper.readValue(jsonReal, KafkaResponseDto.class);
     }
 }

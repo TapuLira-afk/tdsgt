@@ -41,12 +41,6 @@
 			<artifactId>spring-boot-starter-kafka</artifactId>
 		</dependency>
 
-		<!-- ===== Spring Cloud =====
-		<dependency>
-			<groupId>org.springframework.cloud</groupId>
-			<artifactId>spring-cloud-starter-netflix-eureka-client</artifactId>
-		</dependency> -->
-
 		<!-- ===== Base de datos ===== -->
 		<dependency>
 			<groupId>org.postgresql</groupId>

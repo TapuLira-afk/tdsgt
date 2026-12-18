@@ -1,1 +1,0 @@
-{"installOn":["*-frontend/package*.json","*-frontend/.npmrc"],"restartOn":["*-frontend/angular.json","*-frontend/proxy.conf.json"]}

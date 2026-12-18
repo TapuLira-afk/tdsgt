@@ -17,8 +17,9 @@ import com.decisiones.service.domain.model.OutboxEvent;
 import com.decisiones.service.domain.valueobject.OutboxStatus;
 import com.decisiones.service.infrastructure.repository.DecisionRepository;
 import com.decisiones.service.infrastructure.repository.OutboxRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EstadoTicket;
 import com.trazabilidad.common.enums.EventType;
@@ -39,7 +40,7 @@ public class DecisionServiceImpl implements DecisionService {
     private final LayaDecisionService laya;
     private final DecisionRepository decisionRepository;
     private final OutboxRepository outboxRepository;
-    private final ObjectMapper objectMapper;
+    private final JsonMapper jsonMapper;
 
     @Override
     public Mono<DecisionDocument> procesarEvento(KafkaResponseDto event) {
@@ -135,8 +136,8 @@ public class DecisionServiceImpl implements DecisionService {
                 .build();
 
         try {
-            return objectMapper.writeValueAsString(salida);
-        } catch (JsonProcessingException e) {
+            return jsonMapper.writeValueAsString(salida);
+        } catch (JacksonException e) {
             throw new IllegalStateException("No se pudo serializar el evento de salida", e);
         }
     }

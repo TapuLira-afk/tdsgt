@@ -28,7 +28,7 @@ services:
     ports:
       - "27017:27017"
     command: ["mongod", "--replSet", "rs0", "--bind_ip_all", "--keyFile", "/etc/mongo-keyfile"]
-    entrypoint: ["/mongo-entrypoint.sh"]
+    entrypoint: ["bash", "/mongo-entrypoint.sh"] 
     environment:
       MONGO_INITDB_ROOT_USERNAME: tapulira
       MONGO_INITDB_ROOT_PASSWORD_FILE: /run/secrets/db_decision_password
@@ -146,6 +146,27 @@ services:
       - db_decision_password
     networks:
       - microservice-network
+
+  frontend:
+    build:
+      context: .
+      dockerfile: frontend/Dockerfile
+    restart: unless-stopped
+    ports:
+      - "8088:80"
+    depends_on:
+      tickets-service:
+        condition: service_started
+      decisiones-service:
+        condition: service_started
+    networks:
+      - microservice-network
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1/"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
 
 # Secrets
 secrets:

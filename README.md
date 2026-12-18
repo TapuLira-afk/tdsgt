@@ -17,6 +17,8 @@
   <img alt="GraphQL" src="https://img.shields.io/badge/GraphQL-E10098?style=flat-square&logo=graphql&logoColor=white">
   <img alt="JUnit 5" src="https://img.shields.io/badge/JUnit-5-25A162?style=flat-square&logo=junit5&logoColor=white">
   <img alt="Testcontainers" src="https://img.shields.io/badge/Testcontainers-2.0.5-2496ED?style=flat-square&logo=testcontainers&logoColor=white">
+  <img alt="Angular" src="https://img.shields.io/badge/Angular-22.3-DD0031?style=flat-square&logo=angular&logoColor=white">
+  <img alt="Vitest" src="https://img.shields.io/badge/Vitest-4-6E9F18?style=flat-square&logo=vitest&logoColor=white">
 </p>
 
 ---
@@ -73,6 +75,7 @@ flowchart TB
 | Build | ![Maven](https://img.shields.io/badge/-Maven_+_wrapper-C71A36?style=flat-square&logo=apachemaven&logoColor=white) | 3.9.11 |
 | Contenedores | ![Docker](https://img.shields.io/badge/-Docker_+_Compose-2496ED?style=flat-square&logo=docker&logoColor=white) | — |
 | Docs API | ![OpenAPI](https://img.shields.io/badge/-springdoc--openapi-85EA2D?style=flat-square&logo=swagger&logoColor=black) | — |
+| Frontend | ![Angular](https://img.shields.io/badge/-Angular_22-DD0031?style=flat-square&logo=angular&logoColor=white) · ![Vitest](https://img.shields.io/badge/-Vitest-6E9F18?style=flat-square) | 22.3 / 4 |
 | Mapeo / utils | ![MapStruct](https://img.shields.io/badge/-MapStruct-red?style=flat-square) `1.6.3` · ![Lombok](https://img.shields.io/badge/-Lombok-red?style=flat-square) `1.18.38` | — |
 | Tests | ![JUnit](https://img.shields.io/badge/-JUnit_5-25A162?style=flat-square&logo=junit5&logoColor=white) · ![Testcontainers](https://img.shields.io/badge/-Testcontainers-2496ED?style=flat-square&logo=testcontainers&logoColor=white) | 2.0.5 |
 
@@ -87,6 +90,9 @@ tdsgt/
 ├── mongo-entrypoint.sh       # Crea el replica set rs0 de MongoDB
 ├── mongo-healthcheck.sh      # Healthcheck de MongoDB
 ├── secrets/                  # Contraseñas dev y keyfile (docker secrets)
+├── frontend/                 # Dockerfile + nginx.conf del frontend combinado (gateway nginx)
+├── tickets-frontend/         # SPA Angular de tickets (se sirve en /)
+├── decisiones-frontend/      # SPA Angular de decisiones (se sirve en /decisiones/)
 └── microservices/
     ├── common/               # DTOs y enums compartidos (EventType, EstadoTicket, KafkaResponseDto)
     ├── tickets-service/      # CRUD de tickets + historial (REST)
@@ -99,6 +105,7 @@ tdsgt/
 
 | Servicio | Puerto | Persistencia | Interfaz | Rol |
 | --- | --- | --- | --- | --- |
+| `frontend` | `8088` | — | **Web** (nginx) | SPA Angular: tickets en `/` + decisiones en `/decisiones/` + gateway a ambos servicios |
 | `tickets-service` | `8081` | PostgreSQL `tickets_bd` | **REST** | CRUD de tickets, historial, productor/consumidor de eventos |
 | `decisiones-service` | `8082` | MongoDB `decision_db` | **GraphQL** (principal) + **REST** | Clasificación con Laya y persistencia de decisiones |
 | `tickets_bd` | `5432` | — | TCP | Persistencia relacional |
@@ -154,7 +161,7 @@ stateDiagram-v2
 ```
 
 - **`EstadoTicket`**: `PENDIENTE`, `PROCESADO`, `ERROR`, `ELIMINADO` — los estados finales son `PROCESADO`, `ERROR` y `ELIMINADO`.
-- **`EventType`**: `TICKET_CREADO`, `TICKET_CLASIFICADO`, `TICKET_PROCESADO`, `TICKET_ERROR`, `TICKET_ACTUALIZADO_MANUAL`.
+- **`EventType`**: `TICKET_CREADO`, `TICKET_CLASIFICADO`, `TICKET_PROCESADO`, `TICKET_ERROR`, `TICKET_ACTUALIZADO_MANUAL`, `TICKET_CORREGIDO`.
 
 ---
 
@@ -195,6 +202,8 @@ docker compose ps        # esperar a que todos los servicios queden healthy
 | 📘 Swagger UI (decisiones) | <http://localhost:8082/docs> |
 | 📄 OpenAPI JSON (decisiones) | <http://localhost:8082/v3/api-docs> |
 | ❤️ Health de Laya | <http://localhost:8765/readyz> |
+| 🎫 Frontend tickets | <http://localhost:8088/> |
+| 🧠 Frontend decisiones | <http://localhost:8088/decisiones/> |
 
 ### 4. Prueba de humo
 
@@ -341,7 +350,8 @@ mutation {
 **Tipos del esquema**
 
 - `Decision`: `id`, `eventType`, `codigo`, `ticketId`, `categoria`, `urgencia`, `probabilidad`, `fechaDecision`, `contexto`, `version`.
-- Enums: `Categoria` (`SOPORTE`, `VENTAS`, `FACTURACION`, `INFORMATICA`), `Urgencia` (`NIVEL_1`…`NIVEL_5`), `Event` (valores de `EventType`).
+- Enums: `Categoria` (`SOPORTE`, `VENTAS`, `FACTURACION`, `INFORMATICA`), `Urgencia` (`NIVEL_1`…`NIVEL_5`), `Event` (valores de `EventType`, incluido `TICKET_CORREGIDO`) y `MotivoCorreccion` (motivos de corrección humana).
+- Mutaciones: `analizar(ticketId, texto)` — clasifica un texto libre con Laya y registra la decisión.
 
 ### 🔶 REST (interfaz secundaria)
 
@@ -352,6 +362,20 @@ mutation {
 | `POST` | `/api/decisions/analizar` | Analiza un texto con Laya |
 | `DELETE` | `/api/decisions/{eventId}` | Elimina una decisión |
 | `GET` | `/api/decisions/stats` | Estadísticas por categoría/urgencia |
+| `POST` | `/api/decisions/{eventId}/feedback` | Validación humana de una decisión (corrección o confirmación) |
+
+**Cuerpo de feedback — `DecisionFeedbackRequest`**
+
+| Campo | Tipo | Restricciones |
+| --- | --- | --- |
+| `esCorrecta` | boolean | obligatorio |
+| `categoriaCorrecta` | enum `Categoria` | obligatorio si la corrección (con `motivoCodigo`); ausente si se confirma |
+| `urgenciaCorrecta` | enum `Urgencia` | opcional |
+| `motivoCodigo` | enum `MotivoCorreccion` | obligatorio si es una corrección (`NO_ES_MI_DEPARTAMENTO`, `FALTA_INFORMACION`, `DUPLICADO`, `MAL_CLASIFICADO_POR_TEXTO`, `URGENCIA_INCORRECTA`, `OTRO`) |
+| `motivo` | string | obligatorio si `motivoCodigo = OTRO`; máx. 500 caracteres |
+| `empleadoId` | string | obligatorio |
+
+Una confirmación (`esCorrecta: true`) no debe llevar `motivo`, `motivoCodigo` ni correcciones.
 
 ```bash
 curl -s 'http://localhost:8082/api/decisions?limit=5'
@@ -385,7 +409,7 @@ curl -s -X POST http://localhost:8082/api/decisions/analizar \
 
 ### 🍃 MongoDB — `decisiones-service`
 
-- Base **`decision_db`**, usuario **`admin`** (contraseña en `secrets/db_decision_password.txt`).
+- Base **`decision_db`**, usuario **`tapulira`** (contraseña en `secrets/db_decision_password.txt`; `authSource=admin` se refiere a la base de autenticación, no al usuario).
 - Replica set **`rs0`** creado por `mongo-entrypoint.sh`; auth habilitada mediante `secrets/mongo-keyfile`.
 - Colección `decisiones` con índice `idx_fecha_decision` (`mongo-init.js`) + índices por `ticketId` y `codigo` vía Spring Data.
 
@@ -409,3 +433,54 @@ curl -s -X POST http://localhost:8082/api/decisions/analizar \
 - **Topics** (`tickets.events`, `decision.events`): 3 particiones y retención de 24 h, autogestionados por el broker KRaft.
 
 ---
+
+## 🖥 Frontend
+
+Dos SPA **Angular 22** servidas por un único contenedor **nginx** (`frontend`, puerto **8088**) que actúa como gateway del mismo origen:
+
+| SPA | Ruta | Servicios | Alcance |
+| --- | --- | --- | --- |
+| `tickets-frontend` | `/` | `tickets-service` (REST) | CRUD de tickets, historial, métricas y formulario de alta/edición |
+| `decisiones-frontend` | `/decisiones/` | `decisiones-service` (GraphQL + REST) | Listado, detalle, estadísticas, análisis manual y feedback de correcciones |
+
+- `frontend/Dockerfile` compila ambas SPAs (multi-stage, `node:22-alpine`) y las monta en un solo nginx.
+- `frontend/nginx.conf` proxya `/api/tickets*` → `tickets-service:8081`, `/api/decisions*` y `/graphql` → `decisiones-service:8082`, con fallback SPA y caché larga de assets.
+- En desarrollo, cada SPA tiene su propio `proxy.conf.json` (`/api/...` → `127.0.0.1:8081` / `127.0.0.1:8082`) y arranca con `npm start` (Angular CLI, puertos 4200/4201).
+- La configuración por servidor se encuentra en `src/app/infrastructure/config/settings.ts`. `tickets-frontend` consume directamente la API REST; `decisiones-frontend` permite alternar entre **API REST** y **GraphQL + REST** (por defecto GraphQL).
+
+---
+
+## 🧪 Tests y calidad
+
+- **Backend** (`microservices/`): **JUnit 5** + **Testcontainers** (`2.0.5`) para pruebas de integración contra PostgreSQL/MongoDB reales (contenedores efímeros). Ejecutar con `./mvnw test` desde `microservices/` (o `./mvnw verify`).
+- **Frontend** (`tickets-frontend/` y `decisiones-frontend/`): **Vitest** + **jsdom**; cubre casos de uso, mappers, HTTP simulado, formularios y renderizado de vistas. Ejecutar con `npm test` (o `npm run build` para verificación de compilación).
+- Ambos frontends se construyen en multi-stage Docker sin toolchain de Node en producción.
+
+---
+
+## 🔁 CI/CD (GitLab)
+
+`.gitlab-ci.yml` define los stages de calidad con plantillas de seguridad de GitLab:
+
+| Stage | Tarea | Configuración |
+| --- | --- | --- |
+| `test` | **SAST** | `Security/SAST.gitlab-ci.yml` |
+| `secret-detection` | **Secret Detection** | `Security/Secret-Detection.gitlab-ci.yml` · `SECRET_DETECTION_ENABLED=true` |
+
+Los artefactos (SAST, detección de secretos) se reportan por merge request. No hay pipeline de despliegue todavía: el despliegue se hace manualmente con `docker compose up -d --build`.
+
+---
+
+## 🛠 Compilación local (desarrollo)
+
+```bash
+# Microservicios (Java 25 + Maven wrapper)
+cd microservices
+./mvnw clean verify
+
+# Frontends (Node 22 y npm 10)
+cd tickets-frontend && npm ci && npm start
+cd decisiones-frontend && npm ci && npm start
+```
+
+> Para levantar todo el stack basta con Docker; los comandos de compilación local son solo para desarrollo.

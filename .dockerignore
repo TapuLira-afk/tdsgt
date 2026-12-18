@@ -2,13 +2,9 @@
 .gitignore
 .build
 **/target
-frontend
+**/node_modules
+**/dist
+**/.angular
 secrets
 README.md
 .vscode
-# El frontend React se compila dentro del build; estos directorios no deben
-# entrar en el contexto (node_modules pesa ~85 MB y dist/.lh son artefactos).
-web/node_modules
-web/dist
-web/.lh
-browser-screenshots

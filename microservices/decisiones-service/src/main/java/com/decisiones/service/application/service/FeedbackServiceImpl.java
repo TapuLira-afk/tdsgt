@@ -20,8 +20,8 @@ import com.decisiones.service.infrastructure.adapter.dto.in.DecisionFeedbackRequ
 import com.decisiones.service.infrastructure.repository.DecisionFeedbackRepository;
 import com.decisiones.service.infrastructure.repository.DecisionRepository;
 import com.decisiones.service.infrastructure.repository.OutboxRepository;
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.json.JsonMapper;
 import com.trazabilidad.common.dto.KafkaResponseDto;
 import com.trazabilidad.common.enums.EstadoTicket;
 import com.trazabilidad.common.enums.EventType;
@@ -43,7 +43,7 @@ public class FeedbackServiceImpl implements FeedbackService {
         private final DecisionRepository decisionRepository;
         private final DecisionFeedbackRepository feedbackRepository;
         private final OutboxRepository outboxRepository;
-        private final ObjectMapper objectMapper;
+        private final JsonMapper jsonMapper;
         private final LayaRetrainService layaRetrainService;
 
         @Override
@@ -175,12 +175,12 @@ public class FeedbackServiceImpl implements FeedbackService {
                                         .aggregateId(String.valueOf(fb.getTicketId()))
                                         .topic(TOPIC_DECISIONS)
                                         .eventType(EventType.TICKET_CORREGIDO)
-                                        .payload(objectMapper.writeValueAsString(payload))
+                                        .payload(jsonMapper.writeValueAsString(payload))
                                         .status(OutboxStatus.PENDING)
                                         .createdAt(Instant.now())
                                         .retryCount(0)
                                         .build();
-                } catch (JsonProcessingException e) {
+                } catch (JacksonException e) {
                         throw new IllegalStateException("No se pudo serializar TICKET_CORREGIDO", e);
                 }
         }
