@@ -1,0 +1,19 @@
+#!/usr/bin/env bash
+set -euo pipefail
+# Keep Angular's disk cache, intermediate files and output outside both dev roots.
+mkdir -p .build
+work=$(mktemp -d .build/angular-XXXXXX)
+for app in tickets decisiones; do
+  src="$app-frontend"
+  dest="$work/$app"
+  mkdir "$dest"
+  cp -R "$src/src" "$src/angular.json" "$src/package.json" "$src"/tsconfig*.json "$dest/"
+  ln -s "$PWD/$src/node_modules" "$dest/node_modules"
+  base=/
+  if [[ $app == decisiones ]]; then base=/decisiones/; fi
+  (cd "$dest" && npm run build -- --base-href "$base")
+  test -f "$dest/dist/$app/browser/index.html"
+done
+out="$work/tickets/dist/tickets/browser"
+mv "$work/decisiones/dist/decisiones/browser" "$out/decisiones"
+figma make deploy --build-dir "$out"

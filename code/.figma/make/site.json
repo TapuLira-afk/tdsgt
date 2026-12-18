@@ -1,0 +1,10 @@
+{
+  "description": "No specific app functionality or audience is identified; the request describes setup and deployment checks rather than what the app does.",
+  "robots": {
+    "index": false
+  },
+  "accessibility": {
+    "addBypassLinks": false,
+    "ignoreReducedMotion": false
+  }
+}

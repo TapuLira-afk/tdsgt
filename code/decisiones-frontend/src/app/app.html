@@ -1,0 +1,117 @@
+<div
+  class="workspace"
+  [class.dark]="dark()"
+  [class.open]="open()"
+  [class.compact]="compact()"
+>
+  @if(open()){<button
+    aria-label="Cerrar menú"
+    class="shade"
+    (click)="open.set(false)"
+  ></button
+  >}
+  <aside>
+    <div class="brand">
+      <a routerLink="/" aria-label="Veridec, inicio"
+        ><svg viewBox="0 0 36 36" width="33" height="33" aria-hidden="true">
+          <path
+            fill="currentColor"
+            d="M1 4h9l8 18L26 4h9L23 30q-1 2-3 2h-4q-2 0-3-2Z"
+          />
+          <path
+            d="M13 4h10l-5 11Z"
+            fill="currentColor"
+            opacity=".55"
+          /></svg
+        >Veridec</a
+      ><button class="mobile square" aria-label="Cerrar" (click)="toggle()">
+        <app-icon name="X" />
+      </button>
+    </div>
+    <nav aria-label="Navegación principal" (click)="open.set(false)">
+      <small>Principal</small>
+      <a
+        routerLink="/"
+        routerLinkActive="active"
+        [routerLinkActiveOptions]="{exact:true}"
+        ><app-icon name="LayoutDashboard" />Resumen</a
+      >
+      <a
+        routerLink="/lista"
+        [class.active]="router.url==='/lista'||router.url.startsWith('/lista?q')"
+        (click)="store.reset()"
+        ><app-icon name="BrainCircuit" />Decisiones</a
+      >
+      <a routerLink="/analizar" routerLinkActive="active"
+        ><app-icon name="Sparkles" />Análisis</a
+      >
+      <hr />
+      <small>Categorías</small> @for(g of groups;track g){<a
+        routerLink="/lista"
+        [queryParams]="{categoria:g}"
+        routerLinkActive="active"
+        (click)="store.reset()"
+        ><i class="dot" [style.background]="colors[g]"></i>{{labels[g]}}</a
+      >}
+    </nav>
+    <div class="bottom">
+      <small>Aplicaciones</small
+      ><a href="/"
+        ><app-icon name="Ticket" />Tickets<app-icon
+          class="push"
+          name="ArrowUpRight"
+          [size]="16"
+      /></a>
+      <hr />
+      <div class="person">
+        <b>ES</b>
+        <div>Equipo de soporte<span>Espacio de trabajo</span></div>
+      </div>
+    </div>
+  </aside>
+  <section class="canvas">
+    <header>
+      <button
+        class="square toggle"
+        (click)="toggle()"
+        aria-label="Alternar menú"
+      >
+        <app-icon name="PanelLeft" [size]="20" />
+      </button>
+      <div class="divider"></div>
+      <label class="search"
+        ><app-icon name="Search" /><input
+          #search
+          type="search"
+          placeholder="Buscar decisiones..."
+          aria-label="Buscar decisiones"
+          (keydown.enter)="find(search.value)"
+        /><kbd>Ctrl K</kbd></label
+      >
+      <label
+        class="mode push"
+        title="Cambiar origen de datos. Los ejemplos se reinician al recargar."
+        ><i [class.real]="mode!=='demo'"></i
+        ><select
+          aria-label="Origen de datos"
+          (change)="switchMode(source.value)"
+          #source
+        >
+          @for(option of options;track option[0]){
+          <option [value]="option[0]" [selected]="option[0]===mode">
+            {{option[1]}}
+          </option>
+          }
+        </select></label
+      ><button
+        class="square"
+        (click)="dark.set(!dark())"
+        aria-label="Cambiar tema"
+      >
+        <app-icon [name]="dark()?'Sun':'Moon'" [size]="20" />
+      </button>
+      @if(pending()){<progress aria-label="Cargando"></progress>}
+    </header>
+    <main tabindex="-1"><router-outlet (activate)="focusMain()" /></main>
+  </section>
+</div>

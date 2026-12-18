@@ -1,0 +1,135 @@
+<page-heading
+  title="Resumen"
+  subtitle="Vista general de la actividad de tus tickets."
+  (refresh)="store.refresh()"
+  [busy]="store.query.busy()"
+/>
+<app-notice [error]="store.query.error()" [busy]="store.query.busy()" />
+
+@if(store.query.data()){
+<div class="kpis">
+  @for(card of m.cards();track card.label;let i=$index){
+  <article class="card kpi" [style.--tone]="card.color">
+    <div>
+      <span class="tile"><app-icon [name]="card.icon" [size]="19" /></span
+      >{{card.label}}
+    </div>
+    <strong>{{card.value}}</strong>
+    <svg
+      class="spark"
+      viewBox="0 0 600 190"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <defs>
+        <linearGradient [id]="'shade'+i" x2="0" y2="1">
+          <stop stop-color="currentColor" stop-opacity=".22" />
+          <stop offset="1" stop-color="currentColor" stop-opacity="0" />
+        </linearGradient>
+      </defs>
+      <path
+        [attr.d]="card.line+' L600 190 H0 Z'"
+        [attr.fill]="'url(#shade'+i+')'"
+      />
+      <path
+        [attr.d]="card.line"
+        fill="none"
+        stroke="currentColor"
+        stroke-width="2"
+        vector-effect="non-scaling-stroke"
+      />
+    </svg>
+  </article>
+  }
+</div>
+<div class="charts">
+  <article class="card activity">
+    <div class="row">
+      <h2>Actividad de tickets</h2>
+      <label class="range"
+        ><app-icon name="CalendarDays" [size]="15" /><select
+          #period
+          aria-label="Período del gráfico"
+          (change)="m.range.set(+period.value)"
+        >
+          <option value="7">Últimos 7 días</option>
+          <option value="14" selected>Últimos 14 días</option>
+          <option value="30">Últimos 30 días</option>
+        </select></label
+      >
+    </div>
+    <div class="legend">
+      <i class="dot"></i>Creados<i class="dot green"></i>Procesados
+    </div>
+    @let plot=m.plot();
+    <div class="chart" (mouseleave)="hover.set(null)">
+      @for(tick of plot.ticks;track tick){
+      <div class="gridline"><span>{{tick}}</span></div>
+      }
+      <svg
+        viewBox="0 0 600 160"
+        preserveAspectRatio="none"
+        role="img"
+        aria-label="Evolución diaria"
+      >
+        <defs>
+          <linearGradient id="area" x2="0" y2="1">
+            <stop stop-color="var(--accent)" stop-opacity=".19" />
+            <stop offset="1" stop-color="var(--accent)" stop-opacity=".01" />
+          </linearGradient>
+        </defs>
+        <path [attr.d]="plot.line+' L600 160 H0 Z'" fill="url(#area)" />
+        <path [attr.d]="plot.line" stroke="var(--accent)" />
+        <path [attr.d]="plot.secondary" stroke="#25b99a" />
+      </svg>
+      @for(day of m.days();track $index;let i=$index){<button
+        class="point"
+        [style.left.%]="100*i/(m.range()-1)"
+        [style.width.%]="100/m.range()"
+        (mouseenter)="hover.set(i)"
+        (focus)="hover.set(i)"
+        (blur)="hover.set(null)"
+        [attr.aria-label]="(day.date|date:'d MMM')+': '+day.rows.length+' / '+m.cards()[1].series[i]"
+      >
+        @if(hover()===i){<span class="tip" [class.right]="i>m.range()/2"
+          >{{day.date|date:'d MMM'}} · {{day.rows.length}} /
+          {{m.cards()[1].series[i]}}</span
+        >}</button
+      >}
+    </div>
+    <div class="axis">
+      @for(day of m.tickDays();track $index){<span
+        >{{day.date|date:'d MMM'}}</span
+      >}
+    </div>
+  </article>
+  @let dist=m.distribution();
+  <article class="card categories">
+    <h2>Tickets por categoría</h2>
+    <div class="breakdown">
+      <div class="ring" [style.background]="dist.fill">
+        <div><strong>{{dist.total}}</strong><span>Total</span></div>
+      </div>
+      <div class="keys">
+        @for(item of dist.items;track item.key){<a
+          routerLink="/lista"
+          [queryParams]="{categoria:item.key}"
+          [title]="item.count+' registros'"
+          ><i class="dot" [style.background]="item.color"></i>{{item.label}}<b
+            >{{item.count/(dist.total||1)|percent}}</b
+          ></a
+        >}
+      </div>
+    </div>
+  </article>
+</div>
+<article class="card table-card">
+  <div class="row">
+    <h2>Tickets recientes</h2>
+    <a class="link" routerLink="/lista" (click)="store.reset()"
+      >Ver todos <app-icon name="ArrowRight" [size]="15"
+    /></a>
+  </div>
+  <app-records [rows]="store.rows().slice(0,5)" />
+</article>
+}
