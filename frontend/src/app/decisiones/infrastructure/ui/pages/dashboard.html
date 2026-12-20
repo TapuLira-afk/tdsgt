@@ -3,6 +3,9 @@
   subtitle="Total y categorías globales. Los demás indicadores usan la muestra cargada."
   (refresh)="store.refresh()"
   [busy]="store.query.busy()"
+  [actionRoute]="'/analizar'"
+  [actionLabel]="'Analizar texto'"
+  [actionIcon]="'Sparkles'"
 />
 <app-notice [error]="store.query.error()" [busy]="store.query.busy()" />
 <app-notice [error]="store.stats.error()" />

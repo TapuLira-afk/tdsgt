@@ -1,7 +1,7 @@
 import { Component, inject } from "@angular/core";
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { DatePipe, PercentPipe } from "@angular/common";
-import { Notice } from "../components/common";
+import { Notice } from "../../../../shared/ui/components/notice";
 import { DetailStore } from "../state/detail.store";
 import { FeedbackForm } from "../components/feedback";
 @Component({

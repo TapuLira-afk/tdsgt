@@ -1,11 +1,13 @@
 import { Component, inject, input } from "@angular/core";
 import { ActivatedRoute } from "@angular/router";
 import { takeUntilDestroyed } from "@angular/core/rxjs-interop";
-import { ListStore, groups, labels, priority } from "../state/list.store";
+import { ListStore } from "../state/list.store";
+import { groups, labels, priority } from "../../../../shared/domain/categories";
 import { levels } from "../../../domain/models/entities";
 import { Records } from "../components/records";
-import { Heading, Notice } from "../components/common";
-import { Icon } from "../components/icon";
+import { Heading } from "../../../../shared/ui/components/heading";
+import { Notice } from "../../../../shared/ui/components/notice";
+import { Icon } from "../../../../shared/ui/components/icon";
 @Component({
   selector: "app-list",
   imports: [Records, Heading, Notice, Icon],
@@ -18,6 +20,9 @@ import { Icon } from "../components/icon";
       "
       (refresh)="s.refresh()"
       [busy]="s.query.busy()"
+      [actionRoute]="'/nuevo'"
+      [actionLabel]="'Nuevo ticket'"
+      [actionIcon]="'Plus'"
     />
     <article class="card table-card">
       <div class="filters">

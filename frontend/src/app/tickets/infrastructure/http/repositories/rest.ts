@@ -7,7 +7,7 @@ import type {
   TicketHistory,
 } from "../../../domain/ports/contracts";
 import type { TicketInput } from "../../../domain/models/entities";
-import { api } from "../../config/settings";
+import { api } from "../../../../shared/config/settings";
 import { mapTicket, ticketBody, TicketDto } from "../mappers/ticket";
 import { mapChange, ChangeDto } from "../mappers/history";
 const url = api + "/api/tickets";

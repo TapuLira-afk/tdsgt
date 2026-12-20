@@ -1,26 +1,10 @@
-export const categories = [
-  "SOPORTE",
-  "VENTAS",
-  "FACTURACION",
-  "INFORMATICA",
-] as const;
-export type Category = (typeof categories)[number];
-export type Level = 1 | 2 | 3 | 4 | 5;
-export const levels: Level[] = [1, 2, 3, 4, 5];
-export const categoryNames: Record<Category, string> = {
-  SOPORTE: "Soporte",
-  VENTAS: "Ventas",
-  FACTURACION: "Facturación",
-  INFORMATICA: "Informática",
-};
-export class DomainError extends Error {
-  constructor(
-    message: string,
-    readonly status = 0,
-  ) {
-    super(message);
-  }
-}
+import type { Category, Level } from "../../../shared/domain/categories";
+export {
+  categories,
+  levels,
+  categoryNames,
+} from "../../../shared/domain/categories";
+export type { Category, Level };
 export const statuses = [
   "PENDIENTE",
   "PROCESADO",
@@ -56,3 +40,4 @@ export interface Change {
   origen: "SISTEMA" | "MANUAL";
   fechaCambio: Date;
 }
+export { DomainError } from "../../../shared/domain/errors";

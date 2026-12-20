@@ -7,7 +7,7 @@ import {
 } from "@angular/forms";
 import { RouterLink } from "@angular/router";
 import { AnalysisStore } from "../state/detail.store";
-import { Notice } from "../components/common";
+import { Notice } from "../../../../shared/ui/components/notice";
 import { PercentPipe } from "@angular/common";
 @Component({
   imports: [ReactiveFormsModule, RouterLink, Notice, PercentPipe],

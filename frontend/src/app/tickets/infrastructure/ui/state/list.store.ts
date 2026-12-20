@@ -1,36 +1,10 @@
 import { computed, inject, Injectable, signal } from "@angular/core";
-import { Task } from "./task";
+import { Task } from "../../../../shared/state/task";
 import { GetTickets } from "../../../domain/use-cases/actions";
-import {
-  Category,
-  categoryNames,
-  Ticket,
-  statuses,
-} from "../../../domain/models/entities";
+import { Ticket, statuses } from "../../../domain/models/entities";
 export type Row = Ticket;
 export const dateOf = (row: Row) => row.fechaCreacion;
 export const titleOf = (row: Row) => row.titulo;
-export const colors: Record<Category, string> = {
-  SOPORTE: "#6957ed",
-  FACTURACION: "#37bfa8",
-  INFORMATICA: "#599afa",
-  VENTAS: "#ffb454",
-};
-export const groups: Category[] = [
-  "SOPORTE",
-  "FACTURACION",
-  "INFORMATICA",
-  "VENTAS",
-];
-export const labels = categoryNames;
-export const priority = [
-  "Sin nivel",
-  "Muy baja",
-  "Baja",
-  "Media",
-  "Alta",
-  "Crítica",
-];
 @Injectable({ providedIn: "root" })
 export class ListStore {
   private list = inject(GetTickets);

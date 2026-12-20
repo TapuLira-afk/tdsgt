@@ -1,39 +1,13 @@
 import { computed, inject, Injectable, signal } from "@angular/core";
-import { Task } from "./task";
+import { Task } from "../../../../shared/state/task";
 import {
   GetDecisions,
   GetDecisionStats,
 } from "../../../domain/use-cases/actions";
-import {
-  Category,
-  categoryNames,
-  Decision,
-  Stats,
-} from "../../../domain/models/entities";
+import { Decision, Stats } from "../../../domain/models/entities";
 export type Row = Decision;
 export const dateOf = (row: Row) => row.fechaDecision;
 export const titleOf = (row: Row) => row.contexto;
-export const colors: Record<Category, string> = {
-  SOPORTE: "#6957ed",
-  FACTURACION: "#37bfa8",
-  INFORMATICA: "#599afa",
-  VENTAS: "#ffb454",
-};
-export const groups: Category[] = [
-  "SOPORTE",
-  "FACTURACION",
-  "INFORMATICA",
-  "VENTAS",
-];
-export const labels = categoryNames;
-export const priority = [
-  "Sin nivel",
-  "Muy baja",
-  "Baja",
-  "Media",
-  "Alta",
-  "Crítica",
-];
 @Injectable({ providedIn: "root" })
 export class ListStore {
   private list = inject(GetDecisions);

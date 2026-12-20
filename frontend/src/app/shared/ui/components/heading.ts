@@ -1,6 +1,7 @@
 import { Component, input, output } from "@angular/core";
 import { RouterLink } from "@angular/router";
 import { Icon } from "./icon";
+import type { IconName } from "./icon";
 @Component({
   selector: "page-heading",
   imports: [Icon, RouterLink],
@@ -18,9 +19,13 @@ import { Icon } from "./icon";
         [disabled]="busy()"
       >
         <app-icon name="RefreshCw" [size]="16" /></button
-      ><a class="primary" routerLink="/nuevo"
-        ><app-icon name="Plus" />Nuevo ticket</a
-      >
+      >@if (actionRoute(); as route) {
+        <a class="primary" [routerLink]="route"
+          >@if (actionIcon(); as icon) {
+            <app-icon [name]="icon" />
+          }{{ actionLabel() }}</a
+        >
+      }
     </div>
   </div>`,
 })
@@ -29,21 +34,7 @@ export class Heading {
   subtitle = input("");
   busy = input(false);
   refresh = output<void>();
+  actionRoute = input<string>();
+  actionLabel = input("");
+  actionIcon = input<IconName>();
 }
-@Component({
-  selector: "app-notice",
-  template: `@if (error()) {
-      <p class="error" role="alert">{{ error() }}</p>
-    } @else if (busy()) {
-      <p class="busy" role="status">Cargando…</p>
-    }`,
-})
-export class Notice {
-  error = input("");
-  busy = input(false);
-}
-@Component({
-  template: `<h1>Acceso restringido</h1>
-    <p>Necesitas una sesión válida para continuar.</p>`,
-})
-export class Denied {}

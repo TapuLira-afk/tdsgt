@@ -8,8 +8,8 @@ import {
 import { ActivatedRoute, Router, RouterLink } from "@angular/router";
 import { Level, levels } from "../../../domain/models/entities";
 import { DetailStore, EditStore } from "../state/detail.store";
-import { priority } from "../state/list.store";
-import { Notice } from "../components/common";
+import { priority } from "../../../../shared/domain/categories";
+import { Notice } from "../../../../shared/ui/components/notice";
 @Component({
   imports: [ReactiveFormsModule, RouterLink, Notice],
   providers: [DetailStore, EditStore],

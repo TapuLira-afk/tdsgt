@@ -3,7 +3,7 @@ import { DatePipe } from "@angular/common";
 import { ActivatedRoute, RouterLink } from "@angular/router";
 import { Change } from "../../../domain/models/entities";
 import { HistoryStore } from "../state/detail.store";
-import { Notice } from "../components/common";
+import { Notice } from "../../../../shared/ui/components/notice";
 @Component({
   selector: "app-change",
   imports: [DatePipe],

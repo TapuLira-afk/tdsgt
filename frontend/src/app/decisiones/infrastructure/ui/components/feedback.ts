@@ -14,7 +14,7 @@ import {
   levels,
 } from "../../../domain/models/entities";
 import { FeedbackStore } from "../state/detail.store";
-import { Notice } from "./common";
+import { Notice } from "../../../../shared/ui/components/notice";
 export function feedbackForm() {
   const fields = {
     empleadoId: new FormControl("", {

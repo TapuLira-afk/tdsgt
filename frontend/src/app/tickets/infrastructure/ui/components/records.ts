@@ -1,15 +1,13 @@
 import { Component, input } from "@angular/core";
 import { DatePipe, TitleCasePipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
+import { Row, dateOf, titleOf } from "../state/list.store";
 import {
-  Row,
-  dateOf,
-  titleOf,
   labels,
   colors,
   priority,
-} from "../state/list.store";
-import { Icon } from "./icon";
+} from "../../../../shared/domain/categories";
+import { Icon } from "../../../../shared/ui/components/icon";
 @Component({
   selector: "app-records",
   imports: [Icon, RouterLink, DatePipe, TitleCasePipe],

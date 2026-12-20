@@ -2,8 +2,9 @@ import { Component, inject, signal } from "@angular/core";
 import { DatePipe, PercentPipe } from "@angular/common";
 import { RouterLink } from "@angular/router";
 import { Metrics } from "../state/metrics";
-import { Heading, Notice } from "../components/common";
-import { Icon } from "../components/icon";
+import { Heading } from "../../../../shared/ui/components/heading";
+import { Notice } from "../../../../shared/ui/components/notice";
+import { Icon } from "../../../../shared/ui/components/icon";
 import { Records } from "../components/records";
 @Component({
   imports: [RouterLink, Heading, Notice, DatePipe, PercentPipe, Icon, Records],

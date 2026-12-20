@@ -2,7 +2,7 @@ import { inject, signal } from "@angular/core";
 import { HttpErrorResponse, HttpInterceptorFn } from "@angular/common/http";
 import { catchError, finalize, throwError } from "rxjs";
 import { api, tokenReader } from "../../config/settings";
-import { DomainError } from "../../../domain/models/entities";
+import { DomainError } from "../../domain/errors";
 export const pending = signal(0);
 export const loading: HttpInterceptorFn = (req, next) => {
   pending.update((n) => n + 1);

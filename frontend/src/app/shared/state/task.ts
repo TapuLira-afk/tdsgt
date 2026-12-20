@@ -1,5 +1,5 @@
 import { signal } from "@angular/core";
-import { DomainError } from "../../../domain/models/entities";
+import { DomainError } from "../domain/errors";
 // Cada consulta publica únicamente el último resultado solicitado.
 export class Task<T> {
   private sequence = 0;

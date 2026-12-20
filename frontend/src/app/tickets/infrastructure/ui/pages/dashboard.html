@@ -3,6 +3,9 @@
   subtitle="Vista general de la actividad de tus tickets."
   (refresh)="store.refresh()"
   [busy]="store.query.busy()"
+  [actionRoute]="'/nuevo'"
+  [actionLabel]="'Nuevo ticket'"
+  [actionIcon]="'Plus'"
 />
 <app-notice [error]="store.query.error()" [busy]="store.query.busy()" />
 
