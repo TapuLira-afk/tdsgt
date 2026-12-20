@@ -8,7 +8,7 @@ COPY microservices/tickets-service    ./tickets-service
 COPY microservices/decisiones-service ./decisiones-service
 
 RUN --mount=type=cache,target=/root/.m2 \
-    mvn -B -pl decisiones-service -am clean package -DskipTests
+    mvn -B -pl decisiones-service -am clean package -Dmaven.test.skip=true
 
 FROM eclipse-temurin:25-jre
 WORKDIR /app

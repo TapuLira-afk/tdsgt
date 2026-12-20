@@ -2,6 +2,9 @@ package com.tickets.infraestructure.mapper;
 
 import com.tickets.service.model.Ticket;
 import com.tickets.service.application.dto.*;
+import java.time.Instant;
+import java.time.LocalDateTime;
+import java.time.ZoneId;
 import org.mapstruct.*;
 import org.springframework.stereotype.Component;
 
@@ -59,10 +62,6 @@ public interface TicketRestMapper {
      * @param ticket El ticket a convertir
      * @return El CreateTicketRequest resultante
      */
-    @Mapping(target = "fechaCreacion", ignore = true)
-    @Mapping(target = "fechaActualizacion", ignore = true)
-    @Mapping(target = "fechaProcesado", ignore = true)
-    @Mapping(target = "version", ignore = true)
     CreateTicketRequest toCreateRequest(Ticket ticket);
     
     /**
@@ -70,9 +69,6 @@ public interface TicketRestMapper {
      * @param ticket El ticket a convertir
      * @return El UpdateTicketRequest resultante
      */
-    @Mapping(target = "fechaCreacion", ignore = true)
-    @Mapping(target = "fechaActualizacion", ignore = true)
-    @Mapping(target = "version", ignore = true)
     UpdateTicketRequest toUpdateRequest(Ticket ticket);
     
     /**

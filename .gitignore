@@ -30,3 +30,5 @@ target/
 
 # Figma Make / Code Layers (local)
 .figma/
+
+docs/
