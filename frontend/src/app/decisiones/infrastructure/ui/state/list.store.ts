@@ -8,7 +8,7 @@ import { Decision, Stats } from "../../../domain/models/entities";
 export type Row = Decision;
 export const dateOf = (row: Row) => row.fechaDecision;
 export const titleOf = (row: Row) => row.contexto;
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class ListStore {
   private list = inject(GetDecisions);
   readonly query = new Task<Row[]>();

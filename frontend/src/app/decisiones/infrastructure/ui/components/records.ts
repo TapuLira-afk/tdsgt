@@ -27,7 +27,7 @@ import { Icon } from "../../../../shared/ui/components/icon";
           </thead>
           <tbody>
             @for (row of rows(); track row.id) {
-              @let path = ["/", row.id, history() ? "historial" : "detalle"];
+              @let path = history() ? ["/", row.id, "historial"] : ["/decisiones", row.id, "detalle"];
               <tr>
                 <td>
                   <a class="code" [routerLink]="path">{{ row.codigo }}</a>

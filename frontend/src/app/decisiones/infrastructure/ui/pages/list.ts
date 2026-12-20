@@ -20,7 +20,7 @@ import { Icon } from "../../../../shared/ui/components/icon";
       "
       (refresh)="s.refresh()"
       [busy]="s.query.busy()"
-      [actionRoute]="'/analizar'"
+      [actionRoute]="'/decisiones/analizar'"
       [actionLabel]="'Analizar texto'"
       [actionIcon]="'Sparkles'"
     />

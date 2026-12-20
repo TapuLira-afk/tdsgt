@@ -7,7 +7,7 @@ import { FeedbackForm } from "../components/feedback";
 @Component({
   providers: [DetailStore],
   imports: [RouterLink, Notice, DatePipe, PercentPipe, FeedbackForm],
-  template: ` <a routerLink="/lista" class="link back">← Volver al listado</a>
+  template: ` <a routerLink="/decisiones/lista" class="link back">← Volver al listado</a>
     <app-notice [busy]="s.item.busy()" [error]="s.item.error()" />
     @if (s.item.data(); as x) {
       <div class="heading">
@@ -61,6 +61,6 @@ export class DetailPage {
   }
   async remove() {
     if ((await this.s.delete(this.id)) !== null)
-      await this.router.navigate(["/lista"]);
+      await this.router.navigate(["/decisiones/lista"]);
   }
 }

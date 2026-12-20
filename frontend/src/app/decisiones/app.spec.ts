@@ -1,18 +1,25 @@
 import { TestBed } from "@angular/core/testing";
+import { LOCALE_ID } from "@angular/core";
+import { registerLocaleData } from "@angular/common";
+import es from "@angular/common/locales/es";
 import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { provideRouter } from "@angular/router";
 import { it, expect, beforeEach } from "vitest";
-import { config } from "./app.config";
+import { providers as decisionesFeatureProviders } from "./infrastructure/config/providers";
+import { pending, loading, errors, auth } from "../shared/http/interceptors/http";
 import { Dashboard } from "./infrastructure/ui/pages/dashboard";
 import { FormPage } from "./infrastructure/ui/pages/form";
-import { pending } from "./infrastructure/http/interceptors/http";
 import { DecisionsHttp } from "./infrastructure/http/repositories/rest";
 import { mapDecision } from "./infrastructure/http/mappers/decision";
 import { feedbackBody } from "./infrastructure/http/mappers/feedback";
 import { feedbackForm } from "./infrastructure/ui/components/feedback";
 import { GraphQL } from "./infrastructure/http/repositories/graphql";
+
+registerLocaleData(es);
 
 const sampleDecision = (id: string, overrides: Record<string, unknown> = {}) => ({
   id,
@@ -30,7 +37,13 @@ const sampleDecision = (id: string, overrides: Record<string, unknown> = {}) => 
 
 beforeEach(() => {
   TestBed.configureTestingModule({
-    providers: [...config.providers, provideHttpClientTesting()],
+    providers: [
+      ...decisionesFeatureProviders,
+      provideHttpClient(withInterceptors([loading, errors, auth])),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      { provide: LOCALE_ID, useValue: "es" },
+    ],
   });
 });
 

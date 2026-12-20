@@ -12,7 +12,7 @@ import { PercentPipe } from "@angular/common";
 @Component({
   imports: [ReactiveFormsModule, RouterLink, Notice, PercentPipe],
   providers: [AnalysisStore],
-  template: ` <a class="link back" routerLink="/lista">← Decisiones</a>
+  template: ` <a class="link back" routerLink="/decisiones/lista">← Decisiones</a>
     <h1>Analizar texto</h1>
     <form class="card form" [formGroup]="form" (ngSubmit)="save()">
       <p>
@@ -49,7 +49,7 @@ Se registrará una decisión con el motor Laya.
             Confianza: {{ row.probabilidad | percent }} · Urgencia:
             {{ row.urgencia }}
           </p>
-          <a class="link" [routerLink]="['/', row.id, 'detalle']"
+          <a class="link" [routerLink]="['/decisiones', row.id, 'detalle']"
             >Revisar decisión →</a
           >
         </section>

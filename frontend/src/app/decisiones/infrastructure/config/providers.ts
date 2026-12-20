@@ -21,6 +21,7 @@ import {
   GetDecisionStats,
   SubmitDecisionFeedback,
 } from "../../domain/use-cases/actions";
+import { ListStore } from "../ui/state/list.store";
 export const DecisionReaderToken = new InjectionToken<DecisionReader>(
   "DecisionReader",
 );
@@ -83,4 +84,5 @@ export const providers: Provider[] = [
     provide: SubmitDecisionFeedback,
     useFactory: () => new SubmitDecisionFeedback(inject(DecisionFeedbackToken)),
   },
+  ListStore,
 ];
