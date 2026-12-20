@@ -5,7 +5,7 @@ import { Ticket, statuses } from "../../../domain/models/entities";
 export type Row = Ticket;
 export const dateOf = (row: Row) => row.fechaCreacion;
 export const titleOf = (row: Row) => row.titulo;
-@Injectable({ providedIn: "root" })
+@Injectable()
 export class ListStore {
   private list = inject(GetTickets);
   readonly query = new Task<Row[]>();

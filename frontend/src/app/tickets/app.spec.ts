@@ -1,21 +1,34 @@
 import { TestBed } from "@angular/core/testing";
+import { LOCALE_ID } from "@angular/core";
+import { registerLocaleData } from "@angular/common";
+import es from "@angular/common/locales/es";
 import {
   HttpTestingController,
   provideHttpClientTesting,
 } from "@angular/common/http/testing";
+import { provideHttpClient, withInterceptors } from "@angular/common/http";
+import { provideRouter } from "@angular/router";
 import { it, expect, beforeEach } from "vitest";
-import { config } from "./app.config";
+import { providers as ticketsFeatureProviders } from "./infrastructure/config/providers";
+import { pending, loading, errors, auth } from "../shared/http/interceptors/http";
 import { Dashboard } from "./infrastructure/ui/pages/dashboard";
 import { FormPage } from "./infrastructure/ui/pages/form";
-import { pending } from "./infrastructure/http/interceptors/http";
 import { TicketsHttp } from "./infrastructure/http/repositories/rest";
 import type { Ticket, Change } from "./domain/models/entities";
 import { mapTicket, ticketBody } from "./infrastructure/http/mappers/ticket";
 import { mapChange } from "./infrastructure/http/mappers/history";
 
+registerLocaleData(es);
+
 beforeEach(() => {
   TestBed.configureTestingModule({
-    providers: [...config.providers, provideHttpClientTesting()],
+    providers: [
+      ...ticketsFeatureProviders,
+      provideHttpClient(withInterceptors([loading, errors, auth])),
+      provideHttpClientTesting(),
+      provideRouter([]),
+      { provide: LOCALE_ID, useValue: "es" },
+    ],
   });
 });
 

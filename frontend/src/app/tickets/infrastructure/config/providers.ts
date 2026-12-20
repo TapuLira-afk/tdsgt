@@ -14,6 +14,7 @@ import {
   GetTicketHistory,
   GetLastTicketChange,
 } from "../../domain/use-cases/actions";
+import { ListStore } from "../ui/state/list.store";
 export const TicketReaderToken = new InjectionToken<TicketReader>(
   "TicketReader",
 );
@@ -64,4 +65,5 @@ export const providers: Provider[] = [
     provide: GetLastTicketChange,
     useFactory: () => new GetLastTicketChange(inject(TicketHistoryToken)),
   },
+  ListStore,
 ];
