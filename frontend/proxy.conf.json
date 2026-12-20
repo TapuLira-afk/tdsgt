@@ -1,0 +1,7 @@
+{
+  "/api/tickets/**": { "target": "http://127.0.0.1:8081" },
+  "/api/tickets": { "target": "http://127.0.0.1:8081" },
+  "/api/decisions/**": { "target": "http://127.0.0.1:8082" },
+  "/api/decisions": { "target": "http://127.0.0.1:8082" },
+  "/graphql": { "target": "http://127.0.0.1:8082" }
+}
