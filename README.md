@@ -90,9 +90,7 @@ tdsgt/
 ├── mongo-entrypoint.sh       # Crea el replica set rs0 de MongoDB
 ├── mongo-healthcheck.sh      # Healthcheck de MongoDB
 ├── secrets/                  # Contraseñas dev y keyfile (docker secrets)
-├── frontend/                 # Dockerfile + nginx.conf del frontend combinado (gateway nginx)
-├── tickets-frontend/         # SPA Angular de tickets (se sirve en /)
-├── decisiones-frontend/      # SPA Angular de decisiones (se sirve en /decisiones/)
+├── frontend/                 # SPA única de Veridec (tickets en /, decisiones en /decisiones/*) + Dockerfile y nginx.conf (gateway nginx)
 └── microservices/
     ├── common/               # DTOs y enums compartidos (EventType, EstadoTicket, KafkaResponseDto)
     ├── tickets-service/      # CRUD de tickets + historial (REST)
@@ -436,25 +434,25 @@ curl -s -X POST http://localhost:8082/api/decisions/analizar \
 
 ## 🖥 Frontend
 
-Dos SPA **Angular 22** servidas por un único contenedor **nginx** (`frontend`, puerto **8088**) que actúa como gateway del mismo origen:
+Una SPA **Angular 22** (**Veridec**) servida por un único contenedor **nginx** (`frontend`, puerto **8088**) que actúa como gateway del mismo origen, con lazy-loading por ruta para las dos secciones:
 
-| SPA | Ruta | Servicios | Alcance |
+| Sección | URLs públicas | Servicio | Alcance |
 | --- | --- | --- | --- |
-| `tickets-frontend` | `/` | `tickets-service` (REST) | CRUD de tickets, historial, métricas y formulario de alta/edición |
-| `decisiones-frontend` | `/decisiones/` | `decisiones-service` (GraphQL + REST) | Listado, detalle, estadísticas, análisis manual y feedback de correcciones |
+| **Tickets** (`/`) | `/`, `/lista`, `/nuevo`, `/:id/detalle`, `/historial`, `/:id/historial`, `/:id/editar`, `/acceso` | `tickets-service` (REST) | CRUD de tickets, historial, métricas y formulario de alta/edición |
+| **Decisiones** (`/decisiones/*`) | `/decisiones`, `/decisiones/lista`, `/decisiones/analizar`, `/decisiones/:id/detalle`, `/decisiones/acceso` | `decisiones-service` (GraphQL + REST) | Listado, detalle, estadísticas, análisis manual y feedback de correcciones |
 
-- `frontend/Dockerfile` compila ambas SPAs (multi-stage, `node:22-alpine`) y las monta en un solo nginx.
-- `frontend/nginx.conf` proxya `/api/tickets*` → `tickets-service:8081`, `/api/decisions*` y `/graphql` → `decisiones-service:8082`, con fallback SPA y caché larga de assets.
-- En desarrollo, cada SPA tiene su propio `proxy.conf.json` (`/api/...` → `127.0.0.1:8081` / `127.0.0.1:8082`) y arranca con `npm start` (Angular CLI, puertos 4200/4201).
-- La configuración por servidor se encuentra en `src/app/infrastructure/config/settings.ts`. `tickets-frontend` consume directamente la API REST; `decisiones-frontend` permite alternar entre **API REST** y **GraphQL + REST** (por defecto GraphQL).
+- Un solo `frontend/Dockerfile` compila la SPA unificada (multi-stage, `node:22-alpine` → `nginx:alpine`).
+- `frontend/nginx.conf` proxya `/api/tickets*` → `tickets-service:8081`, `/api/decisions*` y `/graphql` → `decisiones-service:8082`, con fallback SPA y caché larga de assets (gateway mismo origen, puerto **8088**).
+- En desarrollo, un solo `cd frontend && npm ci && npm start` (puerto **4200**) sirve ambas secciones; el `proxy.conf.json` unificado apunta `/api/tickets` → `127.0.0.1:8081` y `/api/decisions` + `/graphql` → `127.0.0.1:8082`.
+- La configuración base está en `frontend/src/app/shared/config/settings.ts`; solo la sección de decisiones permite alternar entre **API REST** y **GraphQL + REST** (mode switcher, por defecto GraphQL).
 
 ---
 
 ## 🧪 Tests y calidad
 
 - **Backend** (`microservices/`): **JUnit 5** + **Testcontainers** (`2.0.5`) para pruebas de integración contra PostgreSQL/MongoDB reales (contenedores efímeros). Ejecutar con `./mvnw test` desde `microservices/` (o `./mvnw verify`).
-- **Frontend** (`tickets-frontend/` y `decisiones-frontend/`): **Vitest** + **jsdom**; cubre casos de uso, mappers, HTTP simulado, formularios y renderizado de vistas. Ejecutar con `npm test` (o `npm run build` para verificación de compilación).
-- Ambos frontends se construyen en multi-stage Docker sin toolchain de Node en producción.
+- **Frontend** (`frontend/`): **Vitest** + **jsdom**; cubre casos de uso, mappers, HTTP simulado, formularios y renderizado de vistas. Un solo `npm test` desde `frontend/` ejecuta los tests de ambas secciones. Ejecutar con `npm test` (o `npm run build` para verificación de compilación).
+- La SPA única se construye en multi-stage Docker sin toolchain de Node en producción.
 
 ---
 
@@ -478,9 +476,8 @@ Los artefactos (SAST, detección de secretos) se reportan por merge request. No 
 cd microservices
 ./mvnw clean verify
 
-# Frontends (Node 22 y npm 10)
-cd tickets-frontend && npm ci && npm start
-cd decisiones-frontend && npm ci && npm start
+# Frontend unificado (Node 22 y npm 10)
+cd frontend && npm ci && npm start
 ```
 
 > Para levantar todo el stack basta con Docker; los comandos de compilación local son solo para desarrollo.
