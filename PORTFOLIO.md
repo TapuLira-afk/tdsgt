@@ -11,15 +11,15 @@ Plataforma de microservicios que clasifica y prioriza tickets de soporte de form
 
 El reto principal fue diseñar un flujo asíncrono fiable entre dos microservicios con dos bases de datos distintas (PostgreSQL y MongoDB): patrón Transactional Outbox para no perder eventos, consumo idempotente, dead-letter para errores de deserialización y una traza de auditoría completa con origen de cada cambio (`SISTEMA` o `MANUAL`).
 
-Rol: desarrollo full-stack del proyecto de principio a fin —arquitectura de microservicios, ambos servicios, la SPA unificada, tests de integración y pipeline de calidad.
+Rol: desarrollo full-stack del proyecto de principio a fin —arquitectura de microservicios, ambos servicios, la SPA unificada y tests de integración.
 
 ## Stack
 
-- **Frontend:** Angular 22 (SPA única "Veridec" con lazy-loading por ruta), nginx como gateway mismo origen, Vitest + jsdom.
+- **Frontend:** Angular 22 (SPA única "TDSGT" con lazy-loading por ruta), nginx como gateway mismo origen, Vitest + jsdom.
 - **Backend:** Java 25, Spring Boot 4.1.1, Spring Cloud 2025.1.3, MapStruct, Lombok.
 - **Datos y mensajería:** PostgreSQL 16 (tickets), MongoDB 8.3 en replica set `rs0` (decisiones), Apache Kafka 4.2.2 en modo KRaft.
 - **Motor de decisiones:** Laya (`bmw8080/laya-decision-api`), motor de IA local que clasifica categoría, urgencia y probabilidad.
-- **Infra:** Docker + Docker Compose, GitLab CI (SAST + Secret Detection).
+- **Infra:** Docker + Docker Compose.
 - **Testing:** JUnit 5 + Testcontainers 2.0.5 (integración contra BDs reales), Vitest (frontend).
 
 ## Arquitectura
@@ -92,7 +92,7 @@ Documentación interactiva: Swagger UI (`/swagger-ui.html` en tickets, `/docs` e
 
 ## Despliegue
 
-Despliegue manual con `docker compose up -d --build`: un solo comando levanta los 7 servicios (2 microservicios, 2 bases de datos, Kafka, Laya y el frontend con nginx como gateway). No hay pipeline de despliegue; el CI de GitLab se centra en calidad (SAST + Secret Detection por merge request).
+Despliegue manual con `docker compose up -d --build`: un solo comando levanta los 7 servicios (2 microservicios, 2 bases de datos, Kafka, Laya y el frontend con nginx como gateway). No hay pipeline de despliegue; todo se levanta bajo demanda.
 
 ## Resultados
 

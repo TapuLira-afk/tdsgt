@@ -1,5 +1,5 @@
 {
-  "name": "veridec",
+  "name": "tdsgt",
   "private": true,
   "scripts": {
     "start": "ng serve",

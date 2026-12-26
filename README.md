@@ -86,11 +86,10 @@ flowchart TB
 ```text
 tdsgt/
 ├── docker-compose.yml        # Orquestación completa (servicios, Kafka, Laya)
-├── .gitlab-ci.yml            # GitLab CI: SAST + Secret Detection
 ├── mongo-entrypoint.sh       # Crea el replica set rs0 de MongoDB
 ├── mongo-healthcheck.sh      # Healthcheck de MongoDB
 ├── secrets/                  # Contraseñas dev y keyfile (docker secrets)
-├── frontend/                 # SPA única de Veridec (tickets en /, decisiones en /decisiones/*) + Dockerfile y nginx.conf (gateway nginx)
+├── frontend/                 # SPA única de TDSGT (tickets en /, decisiones en /decisiones/*) + Dockerfile y nginx.conf (gateway nginx)
 └── microservices/
     ├── common/               # DTOs y enums compartidos (EventType, EstadoTicket, KafkaResponseDto)
     ├── tickets-service/      # CRUD de tickets + historial (REST)
@@ -434,7 +433,7 @@ curl -s -X POST http://localhost:8082/api/decisions/analizar \
 
 ## 🖥 Frontend
 
-Una SPA **Angular 22** (**Veridec**) servida por un único contenedor **nginx** (`frontend`, puerto **8088**) que actúa como gateway del mismo origen, con lazy-loading por ruta para las dos secciones:
+Una SPA **Angular 22** (**TDSGT**) servida por un único contenedor **nginx** (`frontend`, puerto **8088**) que actúa como gateway del mismo origen, con lazy-loading por ruta para las dos secciones:
 
 | Sección | URLs públicas | Servicio | Alcance |
 | --- | --- | --- | --- |
@@ -453,19 +452,6 @@ Una SPA **Angular 22** (**Veridec**) servida por un único contenedor **nginx** 
 - **Backend** (`microservices/`): **JUnit 5** + **Testcontainers** (`2.0.5`) para pruebas de integración contra PostgreSQL/MongoDB reales (contenedores efímeros). Ejecutar con `./mvnw test` desde `microservices/` (o `./mvnw verify`).
 - **Frontend** (`frontend/`): **Vitest** + **jsdom**; cubre casos de uso, mappers, HTTP simulado, formularios y renderizado de vistas. Un solo `npm test` desde `frontend/` ejecuta los tests de ambas secciones. Ejecutar con `npm test` (o `npm run build` para verificación de compilación).
 - La SPA única se construye en multi-stage Docker sin toolchain de Node en producción.
-
----
-
-## 🔁 CI/CD (GitLab)
-
-`.gitlab-ci.yml` define los stages de calidad con plantillas de seguridad de GitLab:
-
-| Stage | Tarea | Configuración |
-| --- | --- | --- |
-| `test` | **SAST** | `Security/SAST.gitlab-ci.yml` |
-| `secret-detection` | **Secret Detection** | `Security/Secret-Detection.gitlab-ci.yml` · `SECRET_DETECTION_ENABLED=true` |
-
-Los artefactos (SAST, detección de secretos) se reportan por merge request. No hay pipeline de despliegue todavía: el despliegue se hace manualmente con `docker compose up -d --build`.
 
 ---
 

@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1.7
-# SPA unica de Veridec (tickets en /, decisiones en /decisiones/*, un solo build)
+# SPA unica de TDSGT (tickets en /, decisiones en /decisiones/*, un solo build)
 # nginx sirve la SPA y hace de gateway mismo origen hacia los microservicios
 # (settings.api = "" en el frontend, por lo que no se necesita CORS).
 
@@ -12,6 +12,6 @@ COPY frontend/ ./
 RUN npm run build
 
 FROM nginx:alpine
-COPY --from=build /app/dist/veridec/browser  /usr/share/nginx/html
+COPY --from=build /app/dist/tdsgt/browser  /usr/share/nginx/html
 COPY frontend/nginx.conf     /etc/nginx/conf.d/default.conf
 EXPOSE 80
